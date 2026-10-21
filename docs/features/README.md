@@ -1,0 +1,65 @@
+# Hovorylka: feature specs
+
+End-to-end features that span `apps/bot` (hovorylka-bot) and `apps/board` (hovorylka-board).
+Each file is written so an implementing agent can pick it up cold. Read the workspace
+[`CLAUDE.md`](../../CLAUDE.md) first, then the feature file, then its dependencies.
+
+## Iteration 1 scope
+
+Play music from YouTube Music in multiple guilds and control it from Discord **and** from a
+web dashboard: play / pause / resume / skip / stop / volume / queue view + editing (remove,
+move, shuffle, clear, loop), auto-leave on idle, play history, Discord login, live state.
+
+Not in iteration 1: seek (user-facing), other music sources (Spotify/SoundCloud/...),
+per-guild permission policies / DJ roles, lyrics, filters/EQ, autoplay/radio, sharding.
+The architecture must not block any of these.
+
+## Features (implementation order)
+
+| #                                            | Feature                                                                 | Apps               | Depends on          | Status  |
+| -------------------------------------------- | ----------------------------------------------------------------------- | ------------------ | ------------------- | ------- |
+| [F01](F01-workspace-and-infrastructure.md)   | Workspace restructure & local infrastructure                            | root, both         | n/a                 | Done    |
+| [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                | F01                 | Planned |
+| [F03](F03-youtube-music-audio-engine.md)     | YouTube Music audio engine (sources, stream resolution, voice pipeline) | bot                | F02                 | Planned |
+| [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                | F03                 | Planned |
+| [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Planned |
+| [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board | F04                 | Planned |
+| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Planned |
+| [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Planned |
+| [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Planned |
+| [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Planned |
+| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Planned |
+| [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Planned |
+
+F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
+first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.
+
+```
+F01 → F02 → F03 → F04 ─┬─ F06 ─┬─ F05
+                       │       ├─ F08 → F09 → F10
+                       ├─ F07  │
+                       └───────┴─ F11
+                                          F12 (last)
+```
+
+## Cross-cutting rules (apply to every feature)
+
+1. **Multi-guild always.** No global "current player". Everything is keyed by `guildId`.
+2. **Single control path.** Discord commands, panel buttons and bridge commands call
+   `PlayerController`. Business rules live there and in `GuildPlayer`, not in handlers.
+3. **Contract in `@hovorylka/shared`.** zod schemas are the source of truth; TS types are `z.infer`.
+   Every bridge message carries `v: 1`.
+4. **Permissions are trivial for now:** guild member ⇒ allowed. Still route every check through
+   one function/class (`GuildAccessService` on board, `PlayerController` on bot) so a
+   DJ-role policy can be added later without touching callers.
+5. **Fail soft in Discord, fail loud at startup.** Bad env → crash on boot. Runtime errors in a
+   guild → log, tell the user, keep the other guilds running.
+6. **Each feature ships tests** for its pure logic (queue ops, schema validation, key builders,
+   state machine transitions). Voice/YouTube I/O sits behind interfaces so it can be faked.
+
+## Spec template
+
+Every feature file uses: **Status · Goal · Locked decisions · Scope (in/out) · Design ·
+Implementation steps · Acceptance criteria · Testing · Risks & gotchas · Open questions**.
+When implementing, tick off steps, set Status to `Done`, and move answered open questions
+into "Locked decisions".

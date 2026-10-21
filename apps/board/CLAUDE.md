@@ -1,0 +1,62 @@
+# hovorylka-board (`apps/board`)
+
+@AGENTS.md
+
+The web dashboard for Hovorylka. Users log in with Discord, see every guild they share with the
+bot, and control that guild's player live (now playing, progress, queue, search & add,
+pause/resume/skip/stop, volume, loop, reorder/remove, play history, voice channel picker).
+Everything you can do from Discord, you can also do here.
+
+Read the workspace root `CLAUDE.md` and `docs/features/README.md` first. The specs that
+mainly concern this app are F06 and F08–F11.
+
+## Stack
+
+- Next.js 16.4 (App Router, React Server Components, TypeScript strict). Runs on the
+  standard Node runtime. Bun is only the package manager / script runner (`bun run dev` → `next dev`)
+- `cacheComponents` and `partialPrefetching` are on (create-next-app defaults). Request-time data
+  (cookies/headers/session, Redis reads) must be read inside a `<Suspense>` boundary or explicitly
+  dynamic code. Read the bundled docs in `node_modules/next/dist/docs/` before using a Next API (see AGENTS.md)
+- MUI 9 with `@mui/material-nextjs` App Router integration, emotion, `@mui/icons-material`, dark theme by default
+- TanStack Query for client cache. Server-rendered initial data is hydrated into it, then SSE patches it
+- zod for every input (server actions, route handlers, SSE payloads via `@hovorylka/shared`)
+- Better Auth with the Discord social provider, Drizzle adapter, Postgres (`@hovorylka/db`)
+- Redis client: `redis` (node-redis), added in F06, for snapshots, pub/sub (SSE fan-out) and caches.
+  Never `Bun.redis` here, because the board runs on Node
+
+## Boundaries
+
+- The board **never** talks to Discord voice or YouTube. All playback actions are commands on
+  the Redis bus (F06), and the bot is the source of truth.
+- The board calls the Discord REST API only for the user's OAuth data (`/users/@me`,
+  `/users/@me/guilds`), always through a Redis-backed cache (Discord rate-limits these hard).
+- Authorization rule (deliberately simple): a logged-in user can view and control a guild if
+  they are a member of it AND the bot is in it. Check this on the server for **every** page,
+  action, route handler and SSE stream, using `GuildAccessService`.
+
+## Layout (target)
+
+```
+src/
+├─ app/
+│  ├─ (marketing)/page.tsx            # landing + "Login with Discord"
+│  ├─ guilds/page.tsx                 # guild list
+│  ├─ guilds/[guildId]/page.tsx       # player page (RSC shell + client player)
+│  ├─ guilds/[guildId]/history/page.tsx
+│  ├─ api/auth/[...all]/route.ts      # Better Auth handler
+│  └─ api/guilds/[guildId]/events/route.ts  # SSE stream
+├─ server/      # server-only: auth, redis, bridge client, GuildAccessService, discord oauth cache
+├─ features/    # player/, queue/, search/, guilds/, history/: client components + hooks
+└─ theme/       # MUI theme
+```
+
+## Commands
+
+- In this dir: `bun run dev`, `bun run build`, `bun run start`, `bun run typecheck` (`next typegen && tsc`)
+- From the root: `bun run dev:board`, `bun run lint`
+- DB migrations live in `packages/db` (`bun run db:generate`, `bun run db:migrate` from the root)
+
+## Env
+
+`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+`DATABASE_URL`, `REDIS_URL`, `NEXT_PUBLIC_BOT_INVITE_URL` (optional).

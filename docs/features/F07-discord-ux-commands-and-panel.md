@@ -1,0 +1,82 @@
+# F07: Discord UX: slash commands + Now Playing panel
+
+**Status:** Planned · **Apps:** bot · **Depends on:** F04 (F05 for panel re-attach)
+
+## Goal
+
+Complete Discord-side control: slash commands for every player action, `/play` autocomplete from
+YouTube Music search, and one persistent, self-updating **Now Playing panel** per guild with buttons.
+
+## Locked decisions
+
+- Slash commands only (no prefix commands, no MessageContent intent).
+- One panel message per guild, edited in place (not re-posted per track).
+- Permissions: any guild member. Commands are guild-only (`setContexts(InteractionContextType.Guild)`).
+- Command replies are short. Most are **ephemeral** confirmations, except `/play`'s "Added X" which is public
+  so the channel can see who queued what.
+
+## Commands
+
+| Command                                         | Options                                                                                                             | Behavior                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `/play`                                         | `query` (string, required, **autocomplete**), `next` (bool), `playlist` (bool), `channel` (voice channel, optional) | Enqueue (or play next). Joins the user's VC (or `channel`) if not connected          |
+| `/pause`, `/resume`, `/skip`, `/stop`, `/leave` | n/a                                                                                                                 | As in F04                                                                            |
+| `/join`                                         | `channel` (optional)                                                                                                | Join or move to the given channel or the user's channel                              |
+| `/volume`                                       | `level` (int 0–150, optional)                                                                                       | No option → show the current volume                                                  |
+| `/queue`                                        | `page` (optional)                                                                                                   | Ephemeral embed, 10 items/page, prev/next buttons (`queue:page:<n>`), total duration |
+| `/nowplaying`                                   | n/a                                                                                                                 | Re-posts/bumps the panel to the current channel                                      |
+| `/remove`                                       | `position` (int, autocomplete shows titles)                                                                         | Remove by 1-based position → resolved to item id                                     |
+| `/move`                                         | `from`, `to`                                                                                                        | Reorder                                                                              |
+| `/shuffle`, `/clear`                            | n/a                                                                                                                 |                                                                                      |
+| `/loop`                                         | `mode` (choices off/track/queue)                                                                                    |                                                                                      |
+| `/ping`, `/8ball`                               | n/a                                                                                                                 | Kept from the original bot                                                           |
+
+Autocomplete for `/play`: a query under 2 chars → no results. Otherwise `PlayerController.search` through
+`SearchCache`, with up to 10 choices formatted as `Title · Artist · 3:45` (≤100 chars), where the value is
+`ytm:<videoId>` so the selected item resolves exactly. Must answer within Discord's 3s window: race
+the search against a 2.5s timeout and return cached/empty on timeout. URLs typed directly skip autocomplete.
+
+Always `deferReply()` for `/play` (resolution can exceed 3s).
+
+## Now Playing panel
+
+- `NowPlayingPanelManager` (bot, `src/discord/panel/`): one `NowPlayingPanel` per guild. It subscribes to `stateChanged`.
+- **Channel:** the `textChannelId` of the last Discord `/play`. For dashboard-started sessions with no text channel,
+  use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`) for F05 re-attach.
+- **Content (embed):** artwork thumbnail, title (linked), artists, `requested by @user`, duration with the
+  **Discord timestamp** of the expected end (`<t:...:R>`) instead of a live progress bar (no edit spam), volume,
+  loop mode, the next 3 queue items, status line (paused / alone-paused / error notice).
+- **Buttons** (`player:<action>`): ⏯ pause/resume, ⏭ skip, ⏹ stop, 🔉 vol −10, 🔊 vol +10, 🔁 loop cycle, 📜 queue (ephemeral).
+  Plus a link button "Open dashboard" (`BOARD_URL/guilds/<id>`) when `BOARD_URL` is set.
+- **Edit rate limiting:** coalesce changes, at most 1 edit per 2s per guild (trailing edit guaranteed). If the
+  message was deleted or is missing permissions → post a new one. When the player goes idle → edit to an "idle" state with the buttons disabled.
+- Button handlers are `ButtonHandler` subclasses calling `PlayerController` with `actor` from the interaction.
+  They respond with `deferUpdate()` (the panel updates itself through the state event), and errors go to an ephemeral follow-up.
+
+## Implementation steps
+
+1. Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
+   `guildId`/`actor`/voice channel and maps `PlayerError` → message (shared messages map from `@hovorylka/shared`).
+2. `/play` autocomplete + the `ytm:` value scheme.
+3. Panel manager, embed builder (a pure function from `PlayerSnapshot` → message payload, for testability), button handlers.
+4. Queue paging buttons. Re-register commands.
+
+## Acceptance criteria
+
+- Every action in the table works, with friendly errors (not in voice, nothing playing, ...).
+- Autocomplete shows YouTube Music songs while typing, and selecting one queues exactly that song.
+- Panel: one message per guild, updates on track/pause/volume/loop/queue changes, never more than once per 2s, and survives a bot restart (re-attaches).
+- Actions from the dashboard update the Discord panel too (via the shared state event).
+
+## Testing
+
+Snapshot → embed payload (pure, golden tests), the edit throttle with fake timers, and option → `PlayerController` call mapping.
+
+## Risks & gotchas
+
+- Interaction tokens expire after 15 min, so don't use the `/play` interaction to edit the panel. The panel is a normal message.
+- Autocomplete is called on every keystroke. Cache aggressively and debounce on query prefix.
+
+## Open questions
+
+- Should the panel be pinned / sent to a fixed "music" channel per guild instead of following `/play`? (Default: follows `/play`. A per-guild setting can come later.)

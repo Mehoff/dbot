@@ -1,106 +1,100 @@
+# Hovorylka (workspace root)
 
-Default to using Bun instead of Node.js.
+Hovorylka is a self-hosted Discord music bot plus a web dashboard for controlling it.
+It started as a personal bot for one friends' server, but every part of it must work
+across **multiple guilds at once**: state, Redis keys, DB rows and UI are all keyed by `guildId`.
 
-- Use `bun <file>` instead of `node <file>` or `ts-node <file>`
-- Use `bun test` instead of `jest` or `vitest`
-- Use `bun build <file.html|file.ts|file.css>` instead of `webpack` or `esbuild`
-- Use `bun install` instead of `npm install` or `yarn install` or `pnpm install`
-- Use `bun run <script>` instead of `npm run <script>` or `yarn run <script>` or `pnpm run <script>`
-- Use `bunx <package> <command>` instead of `npx <package> <command>`
-- Bun automatically loads .env, so don't use dotenv.
+## Layout
 
-## APIs
+A Bun workspace monorepo (one git repo, one `bun.lock` at the root). Internal packages are
+consumed as **TypeScript source** (`"exports"` points at `src/*.ts`, with no build step). The board
+lists them in `transpilePackages`.
 
-- `Bun.serve()` supports WebSockets, HTTPS, and routes. Don't use `express`.
-- `bun:sqlite` for SQLite. Don't use `better-sqlite3`.
-- `Bun.redis` for Redis. Don't use `ioredis`.
-- `Bun.sql` for Postgres. Don't use `pg` or `postgres.js`.
-- `WebSocket` is built-in. Don't use `ws`.
-- Prefer `Bun.file` over `node:fs`'s readFile/writeFile
-- Bun.$`ls` instead of execa.
-
-## Testing
-
-Use `bun test` to run tests.
-
-```ts#index.test.ts
-import { test, expect } from "bun:test";
-
-test("hello world", () => {
-  expect(1).toBe(1);
-});
+```
+hovorylka/
+├─ apps/
+│  ├─ bot/          # hovorylka-bot: Bun + discord.js + @discordjs/voice + youtubei.js
+│  └─ board/        # hovorylka-board: Next.js (App Router) dashboard + Better Auth
+├─ packages/
+│  ├─ shared/       # @hovorylka/shared: bridge contract (zod schemas + TS types), Redis key builders
+│  └─ db/           # @hovorylka/db: Drizzle schema + migrations (Postgres)
+├─ docs/features/   # end-to-end feature specs (read these before implementing anything)
+├─ docker-compose.yml        # dev: postgres + redis
+├─ docker-compose.prod.yml   # prod: postgres + redis + bot + board + caddy (F12)
+├─ tsconfig.base.json        # strict base every package extends
+├─ biome.json                # lint + format for the whole repo
+└─ CLAUDE.md
 ```
 
-## Frontend
+## Root commands
 
-Use HTML imports with `Bun.serve()`. Don't use `vite`. HTML imports fully support React, CSS, Tailwind.
-
-Server:
-
-```ts#index.ts
-import index from "./index.html"
-
-Bun.serve({
-  routes: {
-    "/": index,
-    "/api/users/:id": {
-      GET: (req) => {
-        return new Response(JSON.stringify({ id: req.params.id }));
-      },
-    },
-  },
-  // optional websocket support
-  websocket: {
-    open: (ws) => {
-      ws.send("Hello, world!");
-    },
-    message: (ws, message) => {
-      ws.send(message);
-    },
-    close: (ws) => {
-      // handle close
-    }
-  },
-  development: {
-    hmr: true,
-    console: true,
-  }
-})
+```bash
+bun install                 # whole workspace
+bun run dev:infra           # docker compose up -d (postgres :5432, redis :6379, localhost only)
+bun run dev:bot             # apps/bot with --watch
+bun run dev:board           # apps/board, next dev on :3000
+bun run typecheck           # every package
+bun run lint / lint:fix     # biome check (also formats markdown/json)
+bun test                    # all bun tests
+bun run db:generate / db:migrate / db:studio   # drizzle-kit in packages/db (needs packages/db/.env)
 ```
 
-HTML files can import .tsx, .jsx or .js files directly and Bun's bundler will transpile & bundle automatically. `<link>` tags can point to stylesheets and Bun's CSS bundler will bundle.
+Toolchain versions as of F01: Bun 1.4.3, TypeScript 7 (native compiler), Next 16.4, React 19.3,
+MUI 9, zod 4, Drizzle ORM 0.45, Biome 2.6.
 
-```html#index.html
-<html>
-  <body>
-    <h1>Hello, world!</h1>
-    <script type="module" src="./frontend.tsx"></script>
-  </body>
-</html>
+## Architecture
+
+```
+ Discord users ──slash cmds/buttons──▶ ┌────────────┐ ──voice (UDP/opus)──▶ Discord voice
+                                       │  apps/bot  │ ◀── youtubei.js / yt-dlp + ffmpeg ── YouTube Music
+                                       └─────┬──────┘
+                     snapshots + events      │      commands (stream) + replies
+                                       ┌─────▼──────┐
+                                       │   Redis    │  (bus + player state persistence + caches)
+                                       └─────▲──────┘
+                                             │  SSE to browser, commands from server actions/routes
+ Browser ◀──── SSE / HTTP ────────────▶ ┌─────┴──────┐ ──▶ Postgres (Better Auth tables, play history)
+                                       │ apps/board │
+                                       └────────────┘
 ```
 
-With the following `frontend.tsx`:
+- **The bot owns all playback state.** The board never touches voice or YouTube. It reads
+  snapshots from Redis and sends commands over the Redis bus ([F06](docs/features/F06-bot-board-bridge.md)).
+- **One control path.** Slash commands, panel buttons and dashboard commands all call the
+  same `PlayerController` methods in the bot. Never duplicate player logic per entry point.
+- **Contract first.** Anything that crosses the bot ↔ board boundary is defined once in
+  `packages/shared` as a zod schema, and both sides validate against it.
 
-```tsx#frontend.tsx
-import React from "react";
-import { createRoot } from "react-dom/client";
+## Locked decisions
 
-// import .css files directly and it works
-import './index.css';
+| Area         | Decision                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Runtime / PM | Bun (1.4.x) for the workspace, package management and the bot. The board runs on Next's normal Node runtime, with Bun as package manager/script runner |
+| Bot          | discord.js v14, OOP (classes, constructor injection, manual composition root, no DI framework)                                                         |
+| Audio        | `@discordjs/voice` in-process + `youtubei.js` (search/metadata/streams) + `yt-dlp` fallback stream resolver + `ffmpeg`                                 |
+| Music source | YouTube Music first, behind a `MusicSource` / `StreamResolver` abstraction so more sources can be added later                                          |
+| Bridge       | Redis: snapshot keys + pub/sub events (bot → board), Redis Stream commands + pub/sub replies (board → bot)                                             |
+| Persistence  | Player state (queue, current track, position, volume, channel) persisted in Redis and restored on bot restart. Play history in Postgres                |
+| Dashboard    | Next.js App Router, RSC, MUI (latest), TanStack Query, zod. Live updates over SSE                                                                      |
+| Auth         | Better Auth + Discord OAuth (`identify`, `guilds`), Drizzle adapter, Postgres                                                                          |
+| Permissions  | Deliberately simple: **any member of a guild can control the bot in that guild** (Discord and dashboard)                                               |
+| Deploy       | Single VPS, everything in docker compose, Caddy for TLS                                                                                                |
 
-const root = createRoot(document.body);
+## Conventions
 
-export default function Frontend() {
-  return <h1>Hello, world!</h1>;
-}
+- TypeScript strict everywhere (`noUncheckedIndexedAccess` is on).
+- Validate env with zod at startup in each app (`Config` class in bot, `env.ts` in board) and fail fast.
+- Redis keys are always built with helpers from `@hovorylka/shared` (`keys.player(guildId)`),
+  never with string literals scattered around the code.
+- No secrets in git. Each app has a `.env.example`, and the root has one for compose.
+- Tests: `bun test` everywhere, including pure logic in the board. Playwright for board e2e later.
+- Lint/format: Biome at the root (2-space indent, double quotes, 100 cols). Run `bun run lint:fix` before finishing.
+- Workspace dependencies use `"workspace:*"`. Add deps from inside the package dir (`cd apps/bot && bun add x`).
 
-root.render(<Frontend />);
-```
+## Feature specs
 
-Then, run index.ts
-
-```sh
-bun --hot ./index.ts
-```
-
-For more information, read the Bun API docs in `node_modules/bun-types/docs/**.mdx`.
+All planned work is in [`docs/features/`](docs/features/README.md). Each file is a
+self-contained spec (goal, locked decisions, design, steps, acceptance criteria).
+Implement features in the order listed in the index, and update a spec's **Status** when
+you finish it. If implementation forces a change to a locked decision, update the spec
+and this file in the same change.

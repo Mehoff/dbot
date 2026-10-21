@@ -1,10 +1,14 @@
-# dependencies (bun install)
+# dependencies
 node_modules
 
-# output
+# build output
 out
 dist
+build
+.next
 *.tgz
+*.tsbuildinfo
+next-env.d.ts
 
 # code coverage
 coverage
@@ -12,23 +16,29 @@ coverage
 
 # logs
 logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+*.log
 
-# dotenv environment variable files
+# env files (only *.example are committed)
 .env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+.env.*
+!.env.example
+!.env.*.example
 
 # caches
 .eslintcache
 .cache
-*.tsbuildinfo
+.turbo
 
-# IntelliJ based IDEs
+# IDE / OS
 .idea
-
-# Finder (MacOS) folder config
+.vscode/*
+!.vscode/extensions.json
 .DS_Store
+Thumbs.db
+
+# local secrets (cookies, etc.)
+secrets/
+
+# misc
+*.pem
+.vercel

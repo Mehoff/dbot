@@ -1,32 +1,21 @@
-import {
-  Client,
-  GatewayIntentBits,
-  REST,
-  Routes,
-  SlashCommandBuilder,
-} from "discord.js";
+import { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder } from "discord.js";
 
 const token = process.env.DISCORD_TOKEN;
-const clientId = process.env.CLIENT_ID;
-const guildId = process.env.GUILD_ID;
+const clientId = process.env.DISCORD_CLIENT_ID;
+const guildId = process.env.DEV_GUILD_ID;
 
 if (!token || !clientId || !guildId) {
-  throw new Error("Missing DISCORD_TOKEN, GUILD_ID or CLIENT_ID");
+  throw new Error("Missing DISCORD_TOKEN, DEV_GUILD_ID or DISCORD_CLIENT_ID");
 }
 
 const commands = [
-  new SlashCommandBuilder()
-    .setName("ping")
-    .setDescription("Replies with Pong!"),
+  new SlashCommandBuilder().setName("ping").setDescription("Replies with Pong!"),
 
   new SlashCommandBuilder()
     .setName("8ball")
     .setDescription("Ask the 8-ball a question")
     .addStringOption((option) =>
-      option
-        .setName("question")
-        .setDescription("What do you want to know?")
-        .setRequired(true),
+      option.setName("question").setDescription("What do you want to know?").setRequired(true),
     ),
 ].map((command) => command.toJSON());
 
@@ -113,9 +102,7 @@ client.on("interactionCreate", async (interaction) => {
     const question = interaction.options.getString("question", true);
     const answer = getRandomAnswer();
 
-    await interaction.reply(
-      `🎱 **Question:** ${question}\n**Answer:** ${answer}`,
-    );
+    await interaction.reply(`🎱 **Question:** ${question}\n**Answer:** ${answer}`);
   }
 });
 
