@@ -1,0 +1,34 @@
+{
+  "id": "lYBUbBu4W08",
+  "title": "Never Gonna Give You Up",
+  "author": "Rick Astley - Topic",
+  "duration": 214,
+  "is_live": false,
+  "thumbnail": [
+    {
+      "url": "https://i.ytimg.com/vi/lYBUbBu4W08/maxresdefault.jpg",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "url": "https://i.ytimg.com/vi/lYBUbBu4W08/sddefault.jpg",
+      "width": 640,
+      "height": 480
+    },
+    {
+      "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hqdefault.jpg",
+      "width": 480,
+      "height": 360
+    },
+    {
+      "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hqdefault.jpg?sqp=-oaymwEXCMACELQBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDoqpSgdju9EyIl6PGUQ2WZTRLFEw",
+      "width": 320,
+      "height": 180
+    },
+    {
+      "url": "https://i.ytimg.com/vi/lYBUbBu4W08/hqdefault.jpg?sqp=-oaymwETCHgQWkha8quKqQMHCAEVAACIQg==&rs=AOn4CLB9JYiJU-8DJBaVUqryzs6Ib7d7dQ",
+      "width": 120,
+      "height": 90
+    }
+  ]
+}

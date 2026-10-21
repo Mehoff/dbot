@@ -9,20 +9,29 @@ mainly concern this app are F02–F07 and F11.
 
 ## Current state
 
-F02 is done: the OOP skeleton (`core/`, `discord/`) with `/ping` and `/8ball` ported as
-`SlashCommand` subclasses. No music yet (F03+).
+F02 (skeleton) and F03 (audio engine) are done. Playback works end to end through the temporary
+dev-only `/debugplay`, `/debugvolume` and `/debugstop` (`discord/commands/debug/`, registered only with
+`DEV_GUILD_ID`). F04 replaces them with the real player and deletes that folder.
 
 ```
 src/
 ├─ main.ts                # composition root: buildApp() + main() (only under import.meta.main)
 ├─ register-commands.ts   # `bun run register` (builds the graph, PUTs commands, no login)
 ├─ bootstrap.ts           # env → Config (exit 1 on error) + logger, shared by both entries
-├─ core/                  # Config, Logger, HovorylkaClient, Lifecycle, Result
-└─ discord/
-   ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
-   ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*
-   ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`)
-   └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent
+├─ core/                  # Config, Logger, HovorylkaClient, Lifecycle, Result,
+│                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter)
+├─ discord/
+│  ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
+│  ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*, debug/* (temporary)
+│  ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`)
+│  └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent
+└─ music/
+   ├─ Track.ts            # Track value object (zod) + ResolvedInput
+   ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (URL parsing, mapping, Innertube)
+   ├─ streams/            # StreamResolver, StreamResolverChain, Youtubei- and YtDlpStreamResolver
+   ├─ search/SearchCache.ts
+   ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection
+   └─ audio/              # AudioPipeline (per guild: ffmpeg → PCM → AudioPlayer), ffmpegArgs, BinaryCheck
 ```
 
 - Add a command: a `SlashCommand` subclass + one `.register(...)` line in `buildApp`, then `bun run register`.
@@ -32,15 +41,28 @@ src/
 
 - Bun 1.4.x runtime (see the gate note below), TypeScript strict
 - discord.js v14 (intents: `Guilds`, `GuildVoiceStates`; no privileged intents)
-- `@discordjs/voice` + DAVE E2EE support (`@snazzah/davey`), an opus encoder, ffmpeg
-- `youtubei.js` for YouTube Music search/metadata/streams, `yt-dlp` binary as fallback stream resolver
+- `@discordjs/voice` 0.19 + DAVE E2EE (`@snazzah/davey`), **`opusscript`** for opus, native AES-256-GCM
+- `youtubei.js` 18 for YouTube Music search/metadata/streams, `yt-dlp` binary as fallback stream resolver
 - Redis via `Bun.redis` / `RedisClient`, Postgres via Drizzle (`drizzle-orm/bun-sql`) using `@hovorylka/db`
 - `@hovorylka/shared` for the bridge contract
 - pino for logging
 
-> **Bun + voice gate:** F03 starts with a spike that proves `@discordjs/voice` works under
-> Bun (UDP via `node:dgram`, DAVE, opus). If it doesn't, the bot runs on Node (`tsx`) and
-> this file must be updated. Don't build on top of voice before the spike passes.
+> **Bun + voice gate: passed (2026-10-21, Bun 1.4.3).** UDP, `aead_aes256_gcm_rtpsize` and DAVE v1 work, and the audio
+> was confirmed audible (`scripts/voice-spike.ts`). Don't add `@discordjs/opus`: it has no prebuild for Bun's Node ABI and
+> fails to load. prism-media falls back to `opusscript`.
+
+### System binaries
+
+- **ffmpeg** (required: startup fails without it) and **yt-dlp** (fallback: only warns), on PATH or via
+  `FFMPEG_PATH` / `YTDLP_PATH`. On Windows: `winget install Gyan.FFmpeg yt-dlp.yt-dlp`.
+- yt-dlp needs a JS runtime (**deno**) on PATH for YouTube's challenges. The winget yt-dlp package installs it.
+
+### YouTube gotchas (expect these to change)
+
+- youtubei.js runs YouTube's decipher script through our sandboxed `vm` evaluator (`InnertubeProvider`).
+- Stream clients are tried in `YOUTUBEI_CLIENTS` order. Only `VISIONOS` serves whole files without a PO token (2026-10).
+  If playback breaks, try other clients or set `YOUTUBE_PO_TOKEN`, then fall back to `DISABLE_RESOLVERS=youtubei`.
+- Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
 
 ## Architecture (OOP)
 
@@ -77,7 +99,9 @@ Rules:
 - `bun run register` registers slash commands (guild-scoped if `DEV_GUILD_ID` is set, else global).
   `--clear-global` also wipes global commands (to remove stale duplicates)
 - Bun loads `.env` automatically, so don't use dotenv
-- Prefer Bun APIs: `Bun.redis`/`RedisClient`, `Bun.sql`, `Bun.file`, `Bun.$`, `Bun.spawn` (ffmpeg/yt-dlp child processes)
+- Bun APIs go through adapters: child processes via `ProcessRunner`, Redis via `RedisConnection`. Don't call
+  `Bun.spawn`/`Bun.redis` elsewhere (keeps a Node switch cheap and lets tests fake them)
+- `bun scripts/voice-spike.ts [--file x.mp3] [--channel id]`: standalone voice check (no Redis, no music stack)
 - Docs for Bun APIs: `node_modules/bun-types/docs/**.mdx`
 
 ## Env
@@ -85,4 +109,6 @@ Rules:
 See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (optional),
 `REDIS_URL`, `DATABASE_URL`, `YOUTUBE_COOKIES_PATH`/PO token settings (optional, F03),
 `IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`.
-As of F02 only `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL` and `NODE_ENV` exist in `Config`.
+As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
+`YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`,
+`DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. Redis must be running (`bun run dev:infra`): startup fails without it.

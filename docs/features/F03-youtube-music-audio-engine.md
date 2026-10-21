@@ -1,6 +1,31 @@
 # F03: YouTube Music audio engine
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F02
+**Status:** Done (2026-10-22). Not yet verified live: two guilds at once (bot is in one guild) and the network-drop recovery (covered by unit tests only) · **Apps:** bot · **Depends on:** F02
+
+> **Implementation notes**
+> - **Bun voice gate: passed** on Bun 1.4.3 / Windows (`scripts/voice-spike.ts`): Ready in ~0.9s over UDP,
+>   `aead_aes256_gcm_rtpsize` via native `node:crypto`, DAVE protocol v1 via `@snazzah/davey` 0.1.12, audible.
+>   `@discordjs/opus` has **no prebuild for Bun's Node ABI (v147)**, so the bot uses **`opusscript`**. The bot stays on Bun.
+> - **youtubei.js 18.2 needs a JS evaluator** for deciphering. `InnertubeProvider` installs one that runs YouTube's
+>   player script in an empty `node:vm` context with a 2s timeout (remote code never runs in our globals).
+> - **Client choice is the fragile part.** As of 2026-10 only the **`VISIONOS`** client gets whole files without a PO token.
+>   ANDROID_VR/IOS/YTMUSIC/TV get the first ~1 KB, then 403. The default is `YOUTUBEI_CLIENTS=VISIONOS,ANDROID_VR`.
+>   Each URL is probed on its **last KB** (`probeRange`), so a blocked client falls through instead of failing in ffmpeg.
+>   Metadata (`getBasicInfo`) still works on ANDROID_VR.
+> - yt-dlp needs a JS runtime (**deno**) on PATH for YouTube's challenges. winget's `yt-dlp.yt-dlp` installs it.
+> - `AudioPipeline.play()` keeps the current track playing until the new stream resolves. A failed request leaves playback
+>   untouched, and a newer `play()`/`stop()` aborts an in-flight resolve (`PlaybackError`).
+> - Bun-specific APIs sit behind `ProcessRunner` (`BunProcessRunner`) and `RedisConnection`. `SearchCache` fails soft
+>   when Redis is down. `keys.searchCache()` was added to `@hovorylka/shared`.
+> - `BinaryCheck` fails startup without ffmpeg and only warns without yt-dlp.
+> - Temporary dev commands `/debugplay`, `/debugvolume`, `/debugstop` (only with `DEV_GUILD_ID`) go through
+>   `DebugPlayback`. **F04 deletes `discord/commands/debug/`**.
+> - Measured (dev machine, residential IP): youtubei ≈ 0.2–0.3s resolve and 1.4s command → audio; yt-dlp ≈ 2.3s resolve
+>   and 4.3s command → audio; mid-track volume is instant; 0 leftover ffmpeg/yt-dlp processes after repeated skips.
+> - New env: `REDIS_URL`, `FFMPEG_PATH`, `YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`,
+>   `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`, `DISABLE_RESOLVERS`, `MAX_PLAYLIST_TRACKS`.
+> - PO token _generation_ (`bgutils-js`) is not implemented: only a static `YOUTUBE_PO_TOKEN` is passed through. Add it
+>   if VISIONOS stops working.
 
 ## Goal
 
@@ -11,6 +36,9 @@ changing, so swapping or adding a resolver must not touch player code.
 
 ## Locked decisions
 
+- The bot runs on **Bun** (the voice gate passed), with `opusscript` as the opus encoder.
+- A `watch?v=X&list=Y` URL enqueues just X by default. `MusicSource.resolve(input, { playlist: true })` takes the
+  whole list, which is what `/play playlist:true` (F07) and the dashboard's "add whole playlist" (F10) use.
 - In-process voice: `@discordjs/voice` (latest) inside the bot process. No Lavalink.
 - `youtubei.js` (latest) for **search, metadata, playlists** (YouTube Music endpoints) and as the
   **primary stream resolver**.
@@ -165,6 +193,4 @@ Classes:
 
 ## Open questions
 
-- Should playlists from a `watch?v=X&list=Y` URL enqueue the whole list or just X? (Default: just X.
-  `/play` gets an optional `playlist:true` flag, and the dashboard shows a "add whole playlist" button.)
-- If the Bun voice gate fails, are you OK running the bot on Node? (Assumed yes.)
+None. Both earlier questions are now locked decisions (see above).

@@ -1,0 +1,80 @@
+{
+  "title": "The Hit List",
+  "items": [
+    {
+      "type": "MusicResponsiveListItem",
+      "item_type": "video",
+      "id": "78wrful9cVU",
+      "title": "drop dead",
+      "authors": [
+        {
+          "name": "Olivia Rodrigo"
+        }
+      ],
+      "duration": {
+        "text": "4:11",
+        "seconds": 251
+      },
+      "thumbnail": {
+        "contents": [
+          {
+            "url": "https://i.ytimg.com/vi/78wrful9cVU/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kn8tMTzLrpJvkt_S3qWTdCP1p01A",
+            "width": 400,
+            "height": 225
+          }
+        ]
+      }
+    },
+    {
+      "type": "MusicResponsiveListItem",
+      "item_type": "video",
+      "id": "nUsrYVxrDwI",
+      "title": "Choosin' Texas",
+      "authors": [
+        {
+          "name": "Ella Langley"
+        }
+      ],
+      "duration": {
+        "text": "7:02",
+        "seconds": 422
+      },
+      "thumbnail": {
+        "contents": [
+          {
+            "url": "https://i.ytimg.com/vi/nUsrYVxrDwI/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3ko7Ybm25M-bSMqu_rug526eChRng",
+            "width": 400,
+            "height": 225
+          }
+        ]
+      }
+    },
+    {
+      "type": "MusicResponsiveListItem",
+      "item_type": "video",
+      "id": "ckPbVDXw9Gc",
+      "title": "BbY WOW",
+      "authors": [
+        {
+          "name": "KAROL G"
+        },
+        {
+          "name": "rusowsky"
+        }
+      ],
+      "duration": {
+        "text": "3:48",
+        "seconds": 228
+      },
+      "thumbnail": {
+        "contents": [
+          {
+            "url": "https://i.ytimg.com/vi/ckPbVDXw9Gc/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kXGE1x4yMqS2ixJfjWx2TSSavg2g",
+            "width": 400,
+            "height": 225
+          }
+        ]
+      }
+    }
+  ]
+}

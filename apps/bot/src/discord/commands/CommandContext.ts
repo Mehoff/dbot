@@ -48,11 +48,14 @@ export class CommandContext {
     return guild.voiceStates.cache.get(this.interaction.user.id)?.channel ?? null;
   }
 
-  /** Replies, or follows up if the interaction was already deferred/replied to. */
+  /** Replies; fills in a deferred reply; follows up if already replied to. */
   async reply(content: ReplyContent): Promise<void> {
     const options = typeof content === "string" ? { content } : content;
-    if (this.interaction.deferred || this.interaction.replied) {
+    if (this.interaction.replied) {
       await this.interaction.followUp(options);
+    } else if (this.interaction.deferred) {
+      const { flags: _flags, ...edit } = options;
+      await this.interaction.editReply(edit);
     } else {
       await this.interaction.reply(options);
     }

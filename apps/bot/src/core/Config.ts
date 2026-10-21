@@ -5,13 +5,44 @@ import { z } from "zod";
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 
+/** "a, b,c" → ["a", "b", "c"]; empty/unset → `defaults`. */
+const csv = (defaults: string[] = []) =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      const parts = (value ?? "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      return parts.length > 0 ? parts : defaults;
+    });
+
+export const RESOLVER_NAMES = ["youtubei", "yt-dlp"] as const;
+export type ResolverName = (typeof RESOLVER_NAMES)[number];
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DISCORD_TOKEN: z.string().min(1),
   DISCORD_CLIENT_ID: SnowflakeSchema,
   DEV_GUILD_ID: optional(SnowflakeSchema),
-  // Redis, Postgres and audio settings are added by F03–F06.
+
+  REDIS_URL: z.url().default("redis://localhost:6379"),
+
+  FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
+  YTDLP_PATH: z.string().min(1).default("yt-dlp"),
+  /** "url": yt-dlp prints the stream URL for ffmpeg. "pipe": yt-dlp downloads into ffmpeg's stdin. */
+  YTDLP_MODE: z.enum(["url", "pipe"]).default("url"),
+  /** Netscape cookies.txt, for age-restricted videos and bot checks (used by both resolvers). */
+  YOUTUBE_COOKIES_PATH: optional(z.string().min(1)),
+  YOUTUBE_PO_TOKEN: optional(z.string().min(1)),
+  YOUTUBE_VISITOR_DATA: optional(z.string().min(1)),
+  /** youtubei.js clients tried in order for streams (see YoutubeiStreamResolver for why these). */
+  YOUTUBEI_CLIENTS: csv(["VISIONOS", "ANDROID_VR"]),
+  /** e.g. "youtubei" to force the yt-dlp fallback while testing. */
+  DISABLE_RESOLVERS: csv().pipe(z.array(z.enum(RESOLVER_NAMES))),
+  MAX_PLAYLIST_TRACKS: z.coerce.number().int().min(1).max(5000).default(200),
 });
 
 export type LogLevel = z.infer<typeof EnvSchema>["LOG_LEVEL"];
@@ -29,6 +60,20 @@ export class Config {
     /** When set, slash commands are registered to this guild only. */
     readonly devGuildId: string | undefined;
   };
+  readonly redisUrl: string;
+  readonly audio: {
+    readonly ffmpegPath: string;
+    readonly ytDlpPath: string;
+    readonly ytDlpMode: "url" | "pipe";
+    readonly disabledResolvers: readonly ResolverName[];
+  };
+  readonly youtube: {
+    readonly cookiesPath: string | undefined;
+    readonly poToken: string | undefined;
+    readonly visitorData: string | undefined;
+    readonly clients: readonly string[];
+    readonly maxPlaylistTracks: number;
+  };
 
   private constructor(env: z.infer<typeof EnvSchema>) {
     this.nodeEnv = env.NODE_ENV;
@@ -37,6 +82,20 @@ export class Config {
       token: env.DISCORD_TOKEN,
       clientId: env.DISCORD_CLIENT_ID,
       devGuildId: env.DEV_GUILD_ID,
+    };
+    this.redisUrl = env.REDIS_URL;
+    this.audio = {
+      ffmpegPath: env.FFMPEG_PATH,
+      ytDlpPath: env.YTDLP_PATH,
+      ytDlpMode: env.YTDLP_MODE,
+      disabledResolvers: env.DISABLE_RESOLVERS,
+    };
+    this.youtube = {
+      cookiesPath: env.YOUTUBE_COOKIES_PATH,
+      poToken: env.YOUTUBE_PO_TOKEN,
+      visitorData: env.YOUTUBE_VISITOR_DATA,
+      clients: env.YOUTUBEI_CLIENTS,
+      maxPlaylistTracks: env.MAX_PLAYLIST_TRACKS,
     };
   }
 
