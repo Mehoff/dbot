@@ -9,10 +9,24 @@ mainly concern this app are F02–F07 and F11.
 
 ## Current state
 
-`src/index.ts` is one script: it registers `/ping` and `/8ball` (both globally AND for
-`DEV_GUILD_ID`, which shows duplicate commands in that guild), creates the client and handles
-interactions inline. F02 replaces this with the class-based architecture below. The two fun
-commands get ported as `SlashCommand` subclasses.
+F02 is done: the OOP skeleton (`core/`, `discord/`) with `/ping` and `/8ball` ported as
+`SlashCommand` subclasses. No music yet (F03+).
+
+```
+src/
+├─ main.ts                # composition root: buildApp() + main() (only under import.meta.main)
+├─ register-commands.ts   # `bun run register` (builds the graph, PUTs commands, no login)
+├─ bootstrap.ts           # env → Config (exit 1 on error) + logger, shared by both entries
+├─ core/                  # Config, Logger, HovorylkaClient, Lifecycle, Result
+└─ discord/
+   ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
+   ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*
+   ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`)
+   └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent
+```
+
+- Add a command: a `SlashCommand` subclass + one `.register(...)` line in `buildApp`, then `bun run register`.
+- Constructors must not do I/O. Anything that connects goes in `start()` and gets added to `Lifecycle`.
 
 ## Stack
 
@@ -60,7 +74,8 @@ Rules:
 ## Commands (Bun)
 
 - `bun install`, `bun run dev` (`bun --watch src/main.ts`), `bun test`
-- `bun run register` registers slash commands (guild-scoped if `DEV_GUILD_ID` is set, else global)
+- `bun run register` registers slash commands (guild-scoped if `DEV_GUILD_ID` is set, else global).
+  `--clear-global` also wipes global commands (to remove stale duplicates)
 - Bun loads `.env` automatically, so don't use dotenv
 - Prefer Bun APIs: `Bun.redis`/`RedisClient`, `Bun.sql`, `Bun.file`, `Bun.$`, `Bun.spawn` (ffmpeg/yt-dlp child processes)
 - Docs for Bun APIs: `node_modules/bun-types/docs/**.mdx`
@@ -69,4 +84,5 @@ Rules:
 
 See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (optional),
 `REDIS_URL`, `DATABASE_URL`, `YOUTUBE_COOKIES_PATH`/PO token settings (optional, F03),
-`IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`.
+`IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`.
+As of F02 only `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL` and `NODE_ENV` exist in `Config`.

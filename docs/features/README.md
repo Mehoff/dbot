@@ -19,7 +19,7 @@ The architecture must not block any of these.
 | #                                            | Feature                                                                 | Apps               | Depends on          | Status  |
 | -------------------------------------------- | ----------------------------------------------------------------------- | ------------------ | ------------------- | ------- |
 | [F01](F01-workspace-and-infrastructure.md)   | Workspace restructure & local infrastructure                            | root, both         | n/a                 | Done    |
-| [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                | F01                 | Planned |
+| [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                | F01                 | Done    |
 | [F03](F03-youtube-music-audio-engine.md)     | YouTube Music audio engine (sources, stream resolution, voice pipeline) | bot                | F02                 | Planned |
 | [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                | F03                 | Planned |
 | [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Planned |

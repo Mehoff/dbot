@@ -1,6 +1,24 @@
 # F02: Bot core architecture (OOP skeleton)
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F01
+**Status:** Done (2026-10-21) · **Apps:** bot · **Depends on:** F01
+
+> **Implementation notes**
+> - `Actor` is defined once in `@hovorylka/shared` (`ActorSchema`, zod) instead of locally in the bot,
+>   so F06 reuses it as-is. `SnowflakeSchema` lives there too (also used by `Config`).
+> - `main.ts` exports `buildApp(config, logger)` (no I/O in constructors) and only runs `main()` under
+>   `import.meta.main`. `register-commands.ts` builds the same graph to read the command list, so adding
+>   a command really is one line in `buildApp`.
+> - `bootstrap.ts` is shared by both entry points: it parses env (prints the zod error and exits 1) and creates the logger.
+> - pino-pretty is a dev dependency, loaded with a dynamic import only when `NODE_ENV !== "production"`, and used
+>   as an in-thread stream instead of a transport worker.
+> - Expected handler errors use `UserFacingError` (message shown to the user as-is). Anything else is logged and
+>   answered with a generic ephemeral message. `CommandContext.requireGuild()` throws it.
+> - `CommandRegistry.toJSON()` sets `contexts: [Guild]` for `guildOnly` commands. `/ping` and `/8ball` are
+>   `guildOnly = false` to keep their old reach (DMs).
+> - `Lifecycle` stops components in reverse with a 10s timeout each. A second Ctrl+C forces exit 1.
+> - `bun run register --clear-global` (with `DEV_GUILD_ID` set) also wipes global commands. Use it once to remove
+>   the global `/ping` and `/8ball` the old script registered, which otherwise still show up twice in the dev guild.
+> - New env: `NODE_ENV` (`development` | `production` | `test`, default `development`).
 
 ## Goal
 
