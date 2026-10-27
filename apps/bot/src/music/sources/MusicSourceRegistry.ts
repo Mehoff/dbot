@@ -38,14 +38,23 @@ export class MusicSourceRegistry {
     return first ? { kind: "track", track: first } : null;
   }
 
+  getTrack(ref: { source: TrackSource; sourceId: string }): Promise<Track> {
+    return this.get(ref.source).getTrack(ref.sourceId);
+  }
+
   search(
     query: string,
     limit: number,
     sourceId: TrackSource = this.defaultSource,
   ): Promise<Track[]> {
-    const source = this.sources.get(sourceId);
-    if (!source) throw new Error(`Unknown music source "${sourceId}"`);
+    const source = this.get(sourceId);
     const load = () => source.search(query, limit);
     return this.cache ? this.cache.getOrLoad(sourceId, query, limit, load) : load();
+  }
+
+  private get(sourceId: TrackSource): MusicSource {
+    const source = this.sources.get(sourceId);
+    if (!source) throw new Error(`Unknown music source "${sourceId}"`);
+    return source;
   }
 }

@@ -28,7 +28,7 @@ persistent data, automatic DB migrations, and a way to update yt-dlp without reb
 
 ### docker-compose.prod.yml
 
-- Volumes: `pgdata`, `redisdata` (AOF), `caddy_data`, `caddy_config`, and an optional `./secrets/youtube-cookies.txt` read-only mount for the bot.
+- Volumes: `pgdata`, `redisdata` (AOF), `caddy_data`, `caddy_config`, and an optional `./secrets/youtube-cookies.txt` **writable** mount for the bot (yt-dlp writes refreshed cookies back, see F13).
 - `env_file: .env.prod` (not in git; `.env.prod.example` documents every variable for all services).
 - `restart: unless-stopped` everywhere. Log rotation via the json-file driver `max-size: 10m, max-file: 3`.
 - Caddyfile: `{$BOARD_DOMAIN} { encode zstd gzip { match { not header Content-Type text/event-stream* } } reverse_proxy board:3000 { flush_interval -1 } }`

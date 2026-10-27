@@ -9,9 +9,9 @@ mainly concern this app are F02–F07 and F11.
 
 ## Current state
 
-F02 (skeleton) and F03 (audio engine) are done. Playback works end to end through the temporary
-dev-only `/debugplay`, `/debugvolume` and `/debugstop` (`discord/commands/debug/`, registered only with
-`DEV_GUILD_ID`). F04 replaces them with the real player and deletes that folder.
+F02 (skeleton), F03 (audio engine) and F04 (player + queue) are done. Playback is controlled through
+`PlayerController` (`player/`). Discord has a minimal `/play`, `/skip` and `/stop` (`discord/commands/music/`);
+F07 adds the rest of the commands and the Now Playing panel.
 
 ```
 src/
@@ -22,9 +22,17 @@ src/
 │                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter)
 ├─ discord/
 │  ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
-│  ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*, debug/* (temporary)
+│  ├─ cards/              # F16: Components V2 cards (pure): card (tones, payloads), format, trackCards, playerCards
+│  ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*, music/* (play, skip, stop)
 │  ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`)
-│  └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent
+│  └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent, VoiceStateUpdateEvent
+├─ player/
+│  ├─ PlayerController.ts # the ONLY control entry point: authorize, pick the voice channel, resolve, delegate
+│  ├─ GuildPlayer.ts      # per guild: state machine, op mutex, loop/advance rules, stateChanged, toSnapshot
+│  ├─ GuildPlayerManager.ts # Map<guildId, GuildPlayer>, "created" event for per-player wiring, shutdown
+│  ├─ TrackQueue.ts       # pure queue (+ QueueItem with uuid v7 id)
+│  ├─ IdleWatcher.ts      # idle / alone auto-leave timers (alone pauses, rejoin resumes)
+│  └─ playerError.ts      # PlayerError { code, message } from the shared messages map
 └─ music/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput
    ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (URL parsing, mapping, Innertube)
@@ -35,6 +43,14 @@ src/
 ```
 
 - Add a command: a `SlashCommand` subclass + one `.register(...)` line in `buildApp`, then `bun run register`.
+- Player commands: call `PlayerController`, and on `!result.ok` throw `UserFacingError(result.error.message)`.
+  Never write error text at the call site: it comes from `PLAYER_ERROR_MESSAGES` in `@hovorylka/shared`.
+- Every message to a user is a **card** (F16): build it in `discord/cards/` and send it with
+  `ctx.reply(card, { ephemeral })`. No plain `content` or classic embeds. Escape YouTube text with `escapeText`.
+  Cards send `allowedMentions: { parse: [] }`, so mentions render without pinging anyone.
+- Per-player listeners (persistence, bridge, panel) attach in `players.on("created", ...)` in `buildApp`
+  and subscribe to `GuildPlayer`'s `stateChanged` / `trackStarted` / `trackEnded` / `trackFailed` / `left`.
+- `core/ids.ts` (`newId`, uuid v7) is the only place that calls `Bun.randomUUIDv7`.
 - Constructors must not do I/O. Anything that connects goes in `start()` and gets added to `Lifecycle`.
 
 ## Stack
@@ -111,4 +127,5 @@ See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (option
 `IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`.
 As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
 `YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`,
-`DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. Redis must be running (`bun run dev:infra`): startup fails without it.
+`DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. F04 added `DEFAULT_VOLUME` (0–150), `MAX_QUEUE_SIZE`,
+`IDLE_TIMEOUT_SECONDS` and `ALONE_TIMEOUT_SECONDS` (`config.player`). Redis must be running (`bun run dev:infra`): startup fails without it.

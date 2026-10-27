@@ -221,7 +221,8 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
       playerError: null,
     };
     this.deps.logger.debug(
-      { sourceId: track.sourceId, resolver, startAtMs, pid: ffmpeg.pid },
+      // Not `pid`: that's pino's own field (the bot's pid), and the pretty printer shows it in the header.
+      { sourceId: track.sourceId, resolver, startAtMs, ffmpegPid: ffmpeg.pid },
       "ffmpeg started",
     );
     this.player.play(resource);

@@ -1,4 +1,4 @@
-import { SnowflakeSchema } from "@hovorylka/shared";
+import { MAX_VOLUME, SnowflakeSchema } from "@hovorylka/shared";
 import { z } from "zod";
 
 /** Treats `KEY=` (empty) in .env the same as an unset key. */
@@ -43,6 +43,13 @@ const EnvSchema = z.object({
   /** e.g. "youtubei" to force the yt-dlp fallback while testing. */
   DISABLE_RESOLVERS: csv().pipe(z.array(z.enum(RESOLVER_NAMES))),
   MAX_PLAYLIST_TRACKS: z.coerce.number().int().min(1).max(5000).default(200),
+
+  DEFAULT_VOLUME: z.coerce.number().int().min(0).max(MAX_VOLUME).default(50),
+  MAX_QUEUE_SIZE: z.coerce.number().int().min(1).max(5000).default(500),
+  /** Leave after this long in voice with nothing playing. */
+  IDLE_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(300),
+  /** Leave after this long with no non-bot users in the channel. */
+  ALONE_TIMEOUT_SECONDS: z.coerce.number().int().min(1).default(120),
 });
 
 export type LogLevel = z.infer<typeof EnvSchema>["LOG_LEVEL"];
@@ -74,6 +81,12 @@ export class Config {
     readonly clients: readonly string[];
     readonly maxPlaylistTracks: number;
   };
+  readonly player: {
+    readonly defaultVolume: number;
+    readonly maxQueueSize: number;
+    readonly idleTimeoutMs: number;
+    readonly aloneTimeoutMs: number;
+  };
 
   private constructor(env: z.infer<typeof EnvSchema>) {
     this.nodeEnv = env.NODE_ENV;
@@ -96,6 +109,12 @@ export class Config {
       visitorData: env.YOUTUBE_VISITOR_DATA,
       clients: env.YOUTUBEI_CLIENTS,
       maxPlaylistTracks: env.MAX_PLAYLIST_TRACKS,
+    };
+    this.player = {
+      defaultVolume: env.DEFAULT_VOLUME,
+      maxQueueSize: env.MAX_QUEUE_SIZE,
+      idleTimeoutMs: env.IDLE_TIMEOUT_SECONDS * 1_000,
+      aloneTimeoutMs: env.ALONE_TIMEOUT_SECONDS * 1_000,
     };
   }
 

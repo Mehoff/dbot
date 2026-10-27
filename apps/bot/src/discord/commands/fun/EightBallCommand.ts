@@ -1,4 +1,5 @@
-import { SlashCommandBuilder } from "discord.js";
+import { heading, quote, SlashCommandBuilder, subtext } from "discord.js";
+import { type Card, container, textDisplay } from "../../cards/card.ts";
 import type { CommandContext } from "../CommandContext.ts";
 import { SlashCommand } from "../SlashCommand.ts";
 
@@ -49,6 +50,14 @@ export const EIGHT_BALL_ANSWERS = [
   "I'm a Discord bot, not God.",
 ] as const;
 
+export function eightBallCard(question: string, answer: string): Card {
+  return [
+    container("brand").addTextDisplayComponents(
+      textDisplay([subtext("🎱 Magic 8-ball"), quote(question), heading(answer, 3)].join("\n")),
+    ),
+  ];
+}
+
 export class EightBallCommand extends SlashCommand {
   readonly data = new SlashCommandBuilder()
     .setName("8ball")
@@ -64,7 +73,7 @@ export class EightBallCommand extends SlashCommand {
 
   async execute(ctx: CommandContext): Promise<void> {
     const question = ctx.options.getString("question", true);
-    await ctx.reply(`🎱 **Question:** ${question}\n**Answer:** ${this.pickAnswer()}`);
+    await ctx.reply(eightBallCard(question, this.pickAnswer()));
   }
 
   pickAnswer(): string {

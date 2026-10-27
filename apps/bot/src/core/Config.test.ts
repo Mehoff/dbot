@@ -30,6 +30,18 @@ describe("Config", () => {
     expect(config.isProduction).toBe(true);
   });
 
+  test("reads player settings with timeouts in ms", () => {
+    expect(Config.fromEnv(valid).player).toEqual({
+      defaultVolume: 50,
+      maxQueueSize: 500,
+      idleTimeoutMs: 300_000,
+      aloneTimeoutMs: 120_000,
+    });
+    const config = Config.fromEnv({ ...valid, DEFAULT_VOLUME: "80", IDLE_TIMEOUT_SECONDS: "10" });
+    expect(config.player.defaultVolume).toBe(80);
+    expect(config.player.idleTimeoutMs).toBe(10_000);
+  });
+
   test("treats an empty DEV_GUILD_ID as unset", () => {
     expect(Config.fromEnv({ ...valid, DEV_GUILD_ID: "" }).discord.devGuildId).toBeUndefined();
   });
@@ -45,6 +57,7 @@ describe("Config", () => {
     ["DEV_GUILD_ID", "123"],
     ["LOG_LEVEL", "loud"],
     ["NODE_ENV", "staging"],
+    ["DEFAULT_VOLUME", "151"],
   ])("rejects invalid %s", (key, value) => {
     expect(() => Config.fromEnv({ ...valid, [key]: value })).toThrow(ConfigError);
   });

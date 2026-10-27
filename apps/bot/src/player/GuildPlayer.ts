@@ -1,0 +1,509 @@
+import { EventEmitter } from "node:events";
+import {
+  type Actor,
+  BRIDGE_PROTOCOL_VERSION,
+  type LoopMode,
+  type PausedReason,
+  type PlayerSnapshot,
+  type PlayerStatus,
+} from "@hovorylka/shared";
+import { newId } from "../core/ids.ts";
+import type { Logger } from "../core/Logger.ts";
+import { err, ok, type Result } from "../core/Result.ts";
+import {
+  type AudioPipeline,
+  type AudioPipelineEvents,
+  PlaybackError,
+  type TrackEndReason,
+} from "../music/audio/AudioPipeline.ts";
+import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
+import { formatTrack, type Track } from "../music/Track.ts";
+import {
+  VoiceConnectError,
+  type VoiceSession,
+  type VoiceSessionEvents,
+} from "../music/voice/VoiceSession.ts";
+import { type PlayerError, playerError } from "./playerError.ts";
+import { type EnqueuePosition, type QueueItem, TrackQueue } from "./TrackQueue.ts";
+
+/**
+ * The parts of VoiceSession / AudioPipeline the player drives (tests fake them). `on` comes from
+ * EventEmitter, since picking it from the class would make it return that exact class.
+ */
+export type PlayerVoice = Pick<VoiceSession, "channelId" | "join" | "leave"> &
+  Pick<EventEmitter<VoiceSessionEvents>, "on">;
+export type PlayerAudio = Pick<
+  AudioPipeline,
+  "positionMs" | "play" | "stop" | "pause" | "unpause" | "setVolume" | "destroy"
+> &
+  Pick<EventEmitter<AudioPipelineEvents>, "on">;
+
+export type LeaveReason = "user" | "idle" | "alone" | "disconnected";
+
+export interface EnqueueResult {
+  added: QueueItem[];
+  /** Not necessarily one of `added`: a queue kept by leave() plays first. */
+  started: QueueItem | null;
+  /** 1-based queue position of the first added item still queued, or null when none is. */
+  position: number | null;
+}
+
+export interface SkipResult {
+  skipped: QueueItem;
+  /** What plays now, or null when the queue ran out. */
+  next: QueueItem | null;
+}
+
+export interface StopResult {
+  /** Queued items dropped (not counting the stopped track). */
+  cleared: number;
+}
+
+export interface GuildPlayerEvents {
+  /** One per burst of mutations (coalesced to a microtask). Persistence, bridge and panel subscribe. */
+  stateChanged: [snapshot: PlayerSnapshot];
+  trackStarted: [item: QueueItem];
+  trackEnded: [item: QueueItem, reason: TrackEndReason];
+  trackFailed: [item: QueueItem, error: PlayerError];
+  /** Left voice (the queue is kept). */
+  left: [reason: LeaveReason];
+}
+
+export interface GuildPlayerOptions {
+  defaultVolume: number;
+  maxQueueSize: number;
+  logger: Logger;
+  now?: () => number;
+  newId?: () => string;
+  random?: () => number;
+}
+
+/** Protects against a broken resolver burning through the whole queue. */
+const MAX_CONSECUTIVE_ERRORS = 3;
+
+/**
+ * One guild's player: the state machine over a TrackQueue, a VoiceSession and an AudioPipeline.
+ * Operations are serialized per guild (a promise chain), but never wait for a stream to resolve:
+ * a track starts in the background, so a skip/stop during the resolve cancels it.
+ */
+export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
+  private readonly queue: TrackQueue;
+  private readonly logger: Logger;
+  private readonly now: () => number;
+  private readonly newId: () => string;
+  private readonly random: () => number;
+
+  private _status: PlayerStatus = "idle";
+  private current: QueueItem | null = null;
+  private loop: LoopMode = "off";
+  private volume: number;
+  private _pausedReason: PausedReason | null = null;
+  private lastError: PlayerSnapshot["lastError"] = null;
+  private textChannelId: string | null = null;
+  private version = 0;
+  private consecutiveErrors = 0;
+  /** Where the track interrupted by leave() continues once it comes up again. */
+  private resumePoint: { itemId: string; positionMs: number } | null = null;
+  /** Bumped by every track start, so late results from an older start are ignored. */
+  private playToken = 0;
+  private chain: Promise<unknown> = Promise.resolve();
+  private changePending = false;
+
+  constructor(
+    readonly guildId: string,
+    private readonly voice: PlayerVoice,
+    private readonly audio: PlayerAudio,
+    options: GuildPlayerOptions,
+  ) {
+    super();
+    this.queue = new TrackQueue(options.maxQueueSize);
+    this.logger = options.logger;
+    this.now = options.now ?? Date.now;
+    this.newId = options.newId ?? newId;
+    this.random = options.random ?? Math.random;
+    this.volume = options.defaultVolume;
+    audio.setVolume(this.volume);
+
+    audio.on("trackStart", () => this.onTrackStart());
+    audio.on("trackError", (_track, error) => this.onTrackError(error));
+    audio.on("trackEnd", (_track, reason) => this.onTrackEnd(reason));
+    voice.on("disconnected", () => this.background(() => this.disconnect("disconnected")));
+    voice.on("moved", () => this.changed());
+  }
+
+  get status(): PlayerStatus {
+    return this._status;
+  }
+
+  get voiceChannelId(): string | null {
+    return this.voice.channelId;
+  }
+
+  get pausedReason(): PausedReason | null {
+    return this._pausedReason;
+  }
+
+  /** Joins, or moves to, a voice channel. Playback carries on across a move. */
+  join(channelId: string): Promise<Result<void, PlayerError>> {
+    return this.exclusive(async () => {
+      if (this._status !== "idle" && this.voice.channelId === channelId) return ok();
+      const wasIdle = this._status === "idle";
+      if (wasIdle) {
+        this._status = "connecting";
+        this.changed();
+      }
+      try {
+        await this.voice.join(channelId);
+      } catch (error) {
+        if (!(error instanceof VoiceConnectError)) throw error;
+        // VoiceSession.join() has already left, so whatever we were doing is over.
+        this.logger.warn({ err: error, channelId }, "Voice connect failed");
+        this.disconnect("disconnected");
+        return err(playerError("voice_connect_failed"));
+      }
+      if (wasIdle) this._status = "connected";
+      this.changed();
+      return ok();
+    });
+  }
+
+  enqueue(
+    tracks: readonly Track[],
+    actor: Actor,
+    options: { position?: EnqueuePosition; textChannelId?: string } = {},
+  ): Promise<Result<EnqueueResult, PlayerError>> {
+    return this.exclusive(() => {
+      if (this._status === "idle") return err(playerError("not_connected"));
+      const addedAt = this.now();
+      const items = tracks.map((track) => ({
+        id: this.newId(),
+        track,
+        requestedBy: actor,
+        addedAt,
+      }));
+      const added = this.queue.enqueue(items, options.position);
+      if (added.length === 0) return err(playerError("queue_full"));
+      if (options.textChannelId) this.textChannelId = options.textChannelId;
+
+      // What starts isn't necessarily what was just added: a queue kept by leave() goes first.
+      const started = this._status === "connected" ? this.playNext() : null;
+      const firstQueued = added.find((item) => item !== started);
+      const position = firstQueued ? this.queue.list().indexOf(firstQueued) + 1 : null;
+      this.changed();
+      return ok({ added, started, position });
+    });
+  }
+
+  pause(reason: PausedReason = "user"): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      if (this._status === "paused") return err(playerError("already_paused"));
+      if (this._status !== "playing") return err(playerError("nothing_playing"));
+      // While the stream is still resolving there's nothing to pause yet: onTrackStart pauses it.
+      this.audio.pause();
+      this._status = "paused";
+      this._pausedReason = reason;
+      this.changed();
+      return ok();
+    });
+  }
+
+  /** Unpauses, or starts the queue when connected with nothing playing (e.g. after a rejoin). */
+  resume(): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      switch (this._status) {
+        case "paused":
+          this.audio.unpause();
+          this._status = "playing";
+          this._pausedReason = null;
+          this.changed();
+          return ok();
+        case "playing":
+          return err(playerError("not_paused"));
+        case "connected":
+          if (this.queue.size === 0) return err(playerError("nothing_playing"));
+          this.playNext();
+          return ok();
+        default:
+          return err(playerError("not_connected"));
+      }
+    });
+  }
+
+  /** Always moves on, even with loop=track. */
+  skip(): Promise<Result<SkipResult, PlayerError>> {
+    return this.exclusive(() => {
+      const skipped = this.current;
+      if (!skipped) return err(playerError("nothing_playing"));
+      this.advance("skipped");
+      return ok({ skipped, next: this.current });
+    });
+  }
+
+  /** Stops playback and clears the queue, but stays in voice. */
+  stop(): Promise<Result<StopResult, PlayerError>> {
+    return this.exclusive(() => {
+      if (this._status === "idle") return err(playerError("not_connected"));
+      const cleared = this.queue.size;
+      this.queue.clear();
+      this.halt();
+      return ok({ cleared });
+    });
+  }
+
+  /** Leaves voice and keeps the queue, with the current track back at its front (resumed where it was). */
+  leave(reason: LeaveReason = "user"): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      if (this._status === "idle") return err(playerError("not_connected"));
+      this.disconnect(reason);
+      return ok();
+    });
+  }
+
+  /** `volume` is validated by the caller (0..MAX_VOLUME). */
+  setVolume(volume: number): Promise<Result<{ volume: number }, PlayerError>> {
+    return this.exclusive(() => {
+      this.volume = volume;
+      this.audio.setVolume(volume);
+      this.changed();
+      return ok({ volume });
+    });
+  }
+
+  setLoop(mode: LoopMode): Promise<Result<{ mode: LoopMode }, PlayerError>> {
+    return this.exclusive(() => {
+      this.loop = mode;
+      this.changed();
+      return ok({ mode });
+    });
+  }
+
+  removeItem(itemId: string): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => this.editQueue(() => this.queue.remove(itemId)));
+  }
+
+  moveItem(itemId: string, toIndex: number): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => this.editQueue(() => this.queue.move(itemId, toIndex)));
+  }
+
+  shuffle(): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      this.queue.shuffle(this.random);
+      this.changed();
+      return ok();
+    });
+  }
+
+  clearQueue(): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      this.queue.clear();
+      this.changed();
+      return ok();
+    });
+  }
+
+  /** Replays the current track from `positionMs`. Internal: used by restart recovery (F05). */
+  restartAt(positionMs: number): Promise<Result<void, PlayerError>> {
+    return this.exclusive(() => {
+      if (!this.current) return err(playerError("nothing_playing"));
+      this.playItem(this.current, positionMs);
+      return ok();
+    });
+  }
+
+  toSnapshot(): PlayerSnapshot {
+    const now = this.now();
+    return {
+      v: BRIDGE_PROTOCOL_VERSION,
+      guildId: this.guildId,
+      version: this.version,
+      updatedAt: now,
+      status: this._status,
+      voiceChannelId: this.voice.channelId,
+      textChannelId: this.textChannelId,
+      current: this.current,
+      positionMs: this.current ? Math.round(this.audio.positionMs) : 0,
+      positionUpdatedAt: now,
+      queue: this.queue.list(),
+      loop: this.loop,
+      volume: this.volume,
+      pausedReason: this._pausedReason,
+      lastError: this.lastError,
+    };
+  }
+
+  /** Shutdown: kills the audio and drops the connection right away, without waiting in line. */
+  destroy(): void {
+    this.audio.destroy();
+    this.voice.leave();
+    this.removeAllListeners();
+  }
+
+  private editQueue(edit: () => boolean): Result<void, PlayerError> {
+    if (!edit()) return err(playerError("item_not_found"));
+    this.changed();
+    return ok();
+  }
+
+  /** Moves past the current item according to the loop mode, or goes back to `connected`. */
+  private advance(reason: "finished" | "skipped" | "error"): void {
+    const ended = this.current;
+    if (reason === "error" && ++this.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+      this.logger.warn({ errors: this.consecutiveErrors }, "Too many failed tracks, stopping");
+      this.lastError = { ...playerError("too_many_errors"), at: this.now() };
+      this.halt();
+      return;
+    }
+    if (ended && reason === "finished" && this.loop === "track") {
+      this.playItem(ended);
+      return;
+    }
+    // A failed item isn't looped back: it would just fail again.
+    if (ended && reason !== "error" && this.loop === "queue") this.queue.enqueue([ended]);
+    if (this.queue.size > 0) {
+      this.playNext();
+      return;
+    }
+    this.halt();
+  }
+
+  private playNext(): QueueItem | null {
+    const next = this.queue.dequeue();
+    if (!next) return null;
+    const resume = this.resumePoint?.itemId === next.id ? this.resumePoint : null;
+    if (resume) this.resumePoint = null;
+    this.playItem(next, resume?.positionMs);
+    return next;
+  }
+
+  /** Starts `item` without waiting for its stream. */
+  private playItem(item: QueueItem, startAtMs = 0): void {
+    // Ends the previous track (its trackEnd fires now, while `current` is still that item) and
+    // cancels any pending resolve. Every later pipeline event then belongs to this start.
+    this.audio.stop("skipped");
+    this.current = item;
+    this._status = "playing";
+    this._pausedReason = null;
+    const token = ++this.playToken;
+    this.audio.play(item.track, { startAtMs }).catch((error: unknown) => {
+      if (error instanceof PlaybackError) return; // superseded by a newer start or a stop
+      this.background(() => {
+        if (token !== this.playToken) return;
+        this.fail(item, toPlayerError(error));
+        this.advance("error");
+      });
+    });
+    this.changed();
+  }
+
+  /** Stops the current track and goes back to `connected`. The queue is left as it is. */
+  private halt(): void {
+    this.playToken++;
+    this.audio.stop("stopped");
+    this.current = null;
+    this._status = "connected";
+    this._pausedReason = null;
+    this.changed();
+  }
+
+  private disconnect(reason: LeaveReason): void {
+    if (this._status === "idle") return;
+    if (this.current) {
+      const current = this.current;
+      // Read before halt(): stopping the pipeline resets its position. A live stream can't resume.
+      if (!current.track.isLive) {
+        this.resumePoint = { itemId: current.id, positionMs: Math.round(this.audio.positionMs) };
+      }
+      this.halt();
+      this.queue.enqueue([current], "next");
+    }
+    this.voice.leave();
+    this._status = "idle";
+    this._pausedReason = null;
+    this.logger.info({ reason }, "Left voice");
+    this.changed();
+    this.emit("left", reason);
+  }
+
+  private onTrackStart(): void {
+    const current = this.current;
+    if (!current) return;
+    this.consecutiveErrors = 0;
+    this.lastError = null;
+    if (this._status === "paused") this.audio.pause();
+    this.logger.info({ track: formatTrack(current.track) }, "Track started");
+    this.emit("trackStarted", current);
+    this.changed();
+  }
+
+  private onTrackError(error: Error): void {
+    if (this.current) this.fail(this.current, toPlayerError(error));
+  }
+
+  private onTrackEnd(reason: TrackEndReason): void {
+    const ended = this.current;
+    if (!ended) return;
+    this.emit("trackEnded", ended, reason);
+    // "skipped"/"stopped" only come from our own stop() calls, which handle what's next.
+    if (reason !== "finished" && reason !== "error") return;
+    const token = this.playToken;
+    this.background(() => {
+      if (token === this.playToken) this.advance(reason);
+    });
+  }
+
+  private fail(item: QueueItem, error: PlayerError): void {
+    this.logger.warn({ track: formatTrack(item.track), code: error.code }, "Track failed");
+    this.lastError = { ...error, at: this.now() };
+    this.emit("trackFailed", item, error);
+    this.changed();
+  }
+
+  /** Serializes operations on this guild. Different guilds never wait on each other. */
+  private exclusive<T>(operation: () => T | Promise<T>): Promise<T> {
+    const run = this.chain.then(operation);
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  /** For operations triggered by voice/pipeline events: this is their edge catch. */
+  private background(operation: () => void): void {
+    this.exclusive(operation).catch((error: unknown) => {
+      this.logger.error({ err: error }, "Player operation failed");
+    });
+  }
+
+  private changed(): void {
+    if (this.changePending) return;
+    this.changePending = true;
+    queueMicrotask(() => {
+      this.changePending = false;
+      this.version++;
+      this.emit("stateChanged", this.toSnapshot());
+    });
+  }
+}
+
+function toPlayerError(error: unknown): PlayerError {
+  return playerError(error instanceof StreamUnavailableError ? error.reason : "unknown");
+}
+
+/** What `getSnapshot` returns for a guild that has no player yet. */
+export function idleSnapshot(guildId: string, volume: number, now: number): PlayerSnapshot {
+  return {
+    v: BRIDGE_PROTOCOL_VERSION,
+    guildId,
+    version: 0,
+    updatedAt: now,
+    status: "idle",
+    voiceChannelId: null,
+    textChannelId: null,
+    current: null,
+    positionMs: 0,
+    positionUpdatedAt: now,
+    queue: [],
+    loop: "off",
+    volume,
+    pausedReason: null,
+    lastError: null,
+  };
+}

@@ -4,10 +4,10 @@ import {
   type ChatInputCommandInteraction,
   Events,
   type Interaction,
-  MessageFlags,
   type RepliableInteraction,
 } from "discord.js";
 import type { Logger } from "../../core/Logger.ts";
+import { cardReply, errorCard } from "../cards/card.ts";
 import { CommandContext } from "../commands/CommandContext.ts";
 import type { CommandRegistry } from "../commands/CommandRegistry.ts";
 import type { ComponentRegistry } from "../components/ComponentRegistry.ts";
@@ -106,7 +106,7 @@ export class InteractionCreateEvent extends DiscordEvent<Events.InteractionCreat
     content: string,
     log: Logger,
   ): Promise<void> {
-    const options = { content, flags: MessageFlags.Ephemeral } as const;
+    const options = cardReply(errorCard(content), { ephemeral: true });
     try {
       if (interaction.deferred || interaction.replied) {
         await interaction.followUp(options);

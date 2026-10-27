@@ -1,3 +1,4 @@
+import type { UnavailableReason } from "@hovorylka/shared";
 import type { Track } from "../Track.ts";
 
 /** How ffmpeg gets the audio. Never stored: resolve right before playing. */
@@ -22,18 +23,6 @@ export interface StreamResolver {
   /** Throws `StreamUnavailableError` when the track can't be played. */
   resolveStream(track: Track, signal: AbortSignal): Promise<ResolvedStream>;
 }
-
-export const UNAVAILABLE_REASONS = [
-  "age_restricted",
-  "region_blocked",
-  "private",
-  "removed",
-  "live_unsupported",
-  /** "Sign in to confirm you're not a bot": needs cookies / a PO token / another IP. */
-  "bot_check",
-  "unknown",
-] as const;
-export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
 
 export class StreamUnavailableError extends Error {
   override readonly name = "StreamUnavailableError";

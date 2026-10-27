@@ -14,6 +14,9 @@ YouTube Music search, and one persistent, self-updating **Now Playing panel** pe
 - Permissions: any guild member. Commands are guild-only (`setContexts(InteractionContextType.Guild)`).
 - Command replies are short. Most are **ephemeral** confirmations, except `/play`'s "Added X" which is public
   so the channel can see who queued what.
+- Every reply, the panel and `/queue` are **Components V2 cards** built from `discord/cards/`
+  ([F16](F16-rich-reply-cards.md)): tones, track card, list card, `CommandContext.reply(card, { ephemeral })`.
+  Where this spec says "embed", read "card".
 
 ## Commands
 
@@ -31,6 +34,10 @@ YouTube Music search, and one persistent, self-updating **Now Playing panel** pe
 | `/loop`                                         | `mode` (choices off/track/queue)                                                                                    |                                                                                      |
 | `/ping`, `/8ball`                               | n/a                                                                                                                 | Kept from the original bot                                                           |
 
+Without the `playlist` option, a playlist link makes `/play` ask "whole playlist or just this video?" ([F14](F14-playlist-link-prompt.md)).
+With nothing playing but songs left in the queue, `/play` asks "resume the queue + add, or clear + play this?"
+([F15](F15-kept-queue-prompt.md), which also adds a `queue` option: `resume` / `replace` / `add`).
+
 Autocomplete for `/play`: a query under 2 chars → no results. Otherwise `PlayerController.search` through
 `SearchCache`, with up to 10 choices formatted as `Title · Artist · 3:45` (≤100 chars), where the value is
 `ytm:<videoId>` so the selected item resolves exactly. Must answer within Discord's 3s window: race
@@ -43,7 +50,7 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 - `NowPlayingPanelManager` (bot, `src/discord/panel/`): one `NowPlayingPanel` per guild. It subscribes to `stateChanged`.
 - **Channel:** the `textChannelId` of the last Discord `/play`. For dashboard-started sessions with no text channel,
   use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`) for F05 re-attach.
-- **Content (embed):** artwork thumbnail, title (linked), artists, `requested by @user`, duration with the
+- **Content (V2 card, `brand` tone, buttons in action rows inside the container):** artwork thumbnail, title (linked), artists, `requested by @user`, duration with the
   **Discord timestamp** of the expected end (`<t:...:R>`) instead of a live progress bar (no edit spam), volume,
   loop mode, the next 3 queue items, status line (paused / alone-paused / error notice).
 - **Buttons** (`player:<action>`): ⏯ pause/resume, ⏭ skip, ⏹ stop, 🔉 vol −10, 🔊 vol +10, 🔁 loop cycle, 📜 queue (ephemeral).
@@ -58,7 +65,8 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 1. Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
    `guildId`/`actor`/voice channel and maps `PlayerError` → message (shared messages map from `@hovorylka/shared`).
 2. `/play` autocomplete + the `ytm:` value scheme.
-3. Panel manager, embed builder (a pure function from `PlayerSnapshot` → message payload, for testability), button handlers.
+3. Panel manager, card builder in `discord/cards/` (a pure function from `PlayerSnapshot` → `Card`, for testability), button handlers.
+   Panel edits must keep sending V2 components: a V2 message can't go back to `content`/`embeds`.
 4. Queue paging buttons. Re-register commands.
 
 ## Acceptance criteria

@@ -11,5 +11,7 @@ export interface MusicSource {
   /** True if `input` is a URL this source understands. */
   canHandle(input: string): boolean;
   resolve(input: string, options?: ResolveOptions): Promise<ResolvedInput>;
+  /** Metadata for a known id (e.g. a dashboard search result). Throws `StreamUnavailableError`. */
+  getTrack(sourceId: string): Promise<Track>;
   search(query: string, limit: number): Promise<Track[]>;
 }

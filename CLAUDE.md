@@ -23,6 +23,7 @@ hovorylka/
 ├─ docker-compose.prod.yml   # prod: postgres + redis + bot + board + caddy (F12)
 ├─ tsconfig.base.json        # strict base every package extends
 ├─ biome.json                # lint + format for the whole repo
+├─ code-style.md             # code rules every change follows
 └─ CLAUDE.md
 ```
 
@@ -82,6 +83,8 @@ MUI 9, zod 4, Drizzle ORM 0.45, Biome 2.6.
 
 ## Conventions
 
+- **Follow [`code-style.md`](code-style.md) for every code change** (scope, comments, types, errors,
+  structure, naming, logging, tests). Read it before writing code.
 - TypeScript strict everywhere (`noUncheckedIndexedAccess` is on).
 - Validate env with zod at startup in each app (`Config` class in bot, `env.ts` in board) and fail fast.
 - Redis keys are always built with helpers from `@hovorylka/shared` (`keys.player(guildId)`),
@@ -90,6 +93,24 @@ MUI 9, zod 4, Drizzle ORM 0.45, Biome 2.6.
 - Tests: `bun test` everywhere, including pure logic in the board. Playwright for board e2e later.
 - Lint/format: Biome at the root (2-space indent, double quotes, 100 cols). Run `bun run lint:fix` before finishing.
 - Workspace dependencies use `"workspace:*"`. Add deps from inside the package dir (`cd apps/bot && bun add x`).
+
+## Live verification (operator in the loop)
+
+Unit tests fake voice, YouTube, Redis and Discord. Things only the real stack can prove (voice
+connects, audio is audible, YouTube search/streams work, slash commands and the dashboard behave)
+are verified **live with the operator**, the repo owner. This has worked well before (voice
+connectivity, YouTube search, ffmpeg decoding), so use it whenever a change touches real I/O or a
+spec's acceptance criteria need it.
+- Ask for a short, numbered script: what to start (`bun run dev:infra`, `bun run dev:bot`,
+  `bun run register` after command changes), what to do in Discord or the dashboard, and what to
+  watch for (heard audio, the reply text, what the UI shows).
+- Ask for exactly what you need back: the relevant bot log lines (raise `LOG_LEVEL=debug` for detail),
+  the bot's reply, a screenshot, or a yes/no ("did it play within ~3s?"). Keep each round small,
+  and check one acceptance criterion or one hypothesis at a time.
+- The operator can run commands in the session with `! <command>` so the output lands here directly.
+- Read the reports as evidence: on a failure, diagnose from the logs and propose the next step
+  instead of guessing. Never claim something works live until the operator has confirmed it.
+- Never ask for secrets (tokens, cookies, `.env` contents). Logs are safe to share because they never contain them.
 
 ## Feature specs
 

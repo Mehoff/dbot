@@ -2,14 +2,12 @@ import type { Actor } from "@hovorylka/shared";
 import {
   type ChatInputCommandInteraction,
   type Guild,
-  type InteractionReplyOptions,
   MessageFlags,
   type VoiceBasedChannel,
 } from "discord.js";
 import type { Logger } from "../../core/Logger.ts";
+import { type Card, cardEdit, cardReply } from "../cards/card.ts";
 import { UserFacingError } from "../UserFacingError.ts";
-
-type ReplyContent = string | Omit<InteractionReplyOptions, "fetchReply" | "withResponse">;
 
 /** What a `SlashCommand` gets: the interaction plus helpers that hide discord.js details. */
 export class CommandContext {
@@ -48,21 +46,15 @@ export class CommandContext {
     return guild.voiceStates.cache.get(this.interaction.user.id)?.channel ?? null;
   }
 
-  /** Replies; fills in a deferred reply; follows up if already replied to. */
-  async reply(content: ReplyContent): Promise<void> {
-    const options = typeof content === "string" ? { content } : content;
+  /** Replies with a card; fills in a deferred reply; follows up if already replied to. */
+  async reply(card: Card, options: { ephemeral?: boolean } = {}): Promise<void> {
     if (this.interaction.replied) {
-      await this.interaction.followUp(options);
+      await this.interaction.followUp(cardReply(card, options));
     } else if (this.interaction.deferred) {
-      const { flags: _flags, ...edit } = options;
-      await this.interaction.editReply(edit);
+      await this.interaction.editReply(cardEdit(card));
     } else {
-      await this.interaction.reply(options);
+      await this.interaction.reply(cardReply(card, options));
     }
-  }
-
-  async replyEphemeral(content: string): Promise<void> {
-    await this.reply({ content, flags: MessageFlags.Ephemeral });
   }
 
   async defer(options: { ephemeral?: boolean } = {}): Promise<void> {

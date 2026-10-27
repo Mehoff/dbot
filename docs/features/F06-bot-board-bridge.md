@@ -99,6 +99,8 @@ BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* per action: e.g. T
 ## Implementation steps
 
 1. Write the schemas + `keys` + error codes in `packages/shared`, with round-trip tests.
+   F04 already added `TrackDto`, `QueueItemDto`, `PlayerSnapshot` (`player.ts`) and `PlayerErrorCode` +
+   messages (`playerErrors.ts`). Still to do: `keys`, `GuildMeta`, `PlayerEvent`, `BridgeCommand`, `BridgeReply`.
 2. Bot: `RedisConnection` adapter (wraps `Bun.redis`/`RedisClient`; separate instances for blocking reads/sub/pub),
    then the publisher, directory, heartbeat and consumer. Wire them in `main.ts` with lifecycle stop hooks.
 3. Board: `server/redis.ts` (node-redis clients: main, subscriber), `BridgeClient`.

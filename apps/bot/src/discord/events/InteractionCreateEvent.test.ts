@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { type Interaction, MessageFlags, SlashCommandBuilder } from "discord.js";
+import { type Interaction, SlashCommandBuilder } from "discord.js";
 import pino from "pino";
+import { cardReply, errorCard, noticeCard } from "../cards/card.ts";
 import type { CommandContext } from "../commands/CommandContext.ts";
 import { CommandRegistry } from "../commands/CommandRegistry.ts";
 import { SlashCommand } from "../commands/SlashCommand.ts";
@@ -56,7 +57,7 @@ function eventWith(...commands: SlashCommand[]) {
   return new InteractionCreateEvent(registry, new ComponentRegistry(), logger);
 }
 
-const ephemeral = (content: string) => ({ content, flags: MessageFlags.Ephemeral });
+const ephemeral = (content: string) => cardReply(errorCard(content), { ephemeral: true });
 
 describe("InteractionCreateEvent", () => {
   test("runs the matching command", async () => {
@@ -95,13 +96,13 @@ describe("InteractionCreateEvent", () => {
   test("an error after replying is sent as a follow-up", async () => {
     const event = eventWith(
       new FnCommand("late", async (ctx) => {
-        await ctx.reply("working...");
+        await ctx.reply(noticeCard("brand", "working..."));
         throw new Error("boom");
       }),
     );
     const fake = fakeCommandInteraction("late");
     await event.execute(fake.asInteraction);
-    expect(fake.replies).toEqual([{ content: "working..." }]);
+    expect(fake.replies).toEqual([cardReply(noticeCard("brand", "working..."))]);
     expect(fake.followUps).toEqual([ephemeral("Something went wrong. Try again in a moment.")]);
   });
 

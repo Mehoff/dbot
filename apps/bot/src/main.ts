@@ -6,18 +6,16 @@ import type { Logger } from "./core/Logger.ts";
 import { BunProcessRunner } from "./core/ProcessRunner.ts";
 import { RedisConnection } from "./core/RedisConnection.ts";
 import { CommandRegistry } from "./discord/commands/CommandRegistry.ts";
-import {
-  DebugPlayCommand,
-  DebugStopCommand,
-  DebugVolumeCommand,
-} from "./discord/commands/debug/DebugCommands.ts";
-import { DebugPlayback } from "./discord/commands/debug/DebugPlayback.ts";
 import { EightBallCommand } from "./discord/commands/fun/EightBallCommand.ts";
 import { PingCommand } from "./discord/commands/fun/PingCommand.ts";
+import { PlayCommand } from "./discord/commands/music/PlayCommand.ts";
+import { SkipCommand } from "./discord/commands/music/SkipCommand.ts";
+import { StopCommand } from "./discord/commands/music/StopCommand.ts";
 import { ComponentRegistry } from "./discord/components/ComponentRegistry.ts";
 import { EventRegistry } from "./discord/events/EventRegistry.ts";
 import { InteractionCreateEvent } from "./discord/events/InteractionCreateEvent.ts";
 import { ReadyEvent } from "./discord/events/ReadyEvent.ts";
+import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
@@ -27,6 +25,9 @@ import type { StreamResolver } from "./music/streams/StreamResolver.ts";
 import { StreamResolverChain } from "./music/streams/StreamResolverChain.ts";
 import { YoutubeiStreamResolver } from "./music/streams/YoutubeiStreamResolver.ts";
 import { YtDlpStreamResolver } from "./music/streams/YtDlpStreamResolver.ts";
+import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
+import { IdleWatcher } from "./player/IdleWatcher.ts";
+import { PlayerController } from "./player/PlayerController.ts";
 
 export interface App {
   client: HovorylkaClient;
@@ -75,38 +76,51 @@ export function buildApp(config: Config, logger: Logger): App {
     musicLogger,
   );
 
+  // Player: one GuildPlayer per guild, controlled only through PlayerController.
+  const playerLogger = logger.child({ component: "player" });
+  const players = new GuildPlayerManager(
+    {
+      pipeline: { streams, runner, ffmpegPath: config.audio.ffmpegPath },
+      defaultVolume: config.player.defaultVolume,
+      maxQueueSize: config.player.maxQueueSize,
+    },
+    playerLogger,
+  );
+  const controller = new PlayerController(client, players, sources);
+  const idle = new IdleWatcher(
+    (guildId, channelId) => {
+      const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
+      return channel?.isVoiceBased() ? channel.members.filter((m) => !m.user.bot).size : 0;
+    },
+    { idleTimeoutMs: config.player.idleTimeoutMs, aloneTimeoutMs: config.player.aloneTimeoutMs },
+    playerLogger,
+  );
+  players.on("created", (player) => idle.watch(player));
+
   const commands = new CommandRegistry()
     .register(new PingCommand())
-    .register(new EightBallCommand());
-
-  // TEMPORARY (F03): dev-only playback until F04's PlayerController exists.
-  const debugPlayback = new DebugPlayback(
-    sources,
-    { streams, runner, ffmpegPath: config.audio.ffmpegPath },
-    logger.child({ component: "debug-playback" }),
-  );
-  if (config.discord.devGuildId) {
-    commands
-      .register(new DebugPlayCommand(debugPlayback))
-      .register(new DebugVolumeCommand(debugPlayback))
-      .register(new DebugStopCommand(debugPlayback));
-  }
+    .register(new EightBallCommand())
+    .register(new PlayCommand(controller))
+    .register(new SkipCommand(controller))
+    .register(new StopCommand(controller));
 
   const components = new ComponentRegistry();
 
   new EventRegistry(logger)
     .register(new ReadyEvent(logger))
     .register(new InteractionCreateEvent(commands, components, logger))
+    .register(new VoiceStateUpdateEvent(idle))
     .bind(client);
 
   logger.debug({ resolvers: streams.resolverNames }, "Stream resolvers");
 
-  // Started in this order, stopped in reverse.
+  // Started in this order, stopped in reverse: players drop their voice connections before the
+  // client goes. F05 adds persistence after "players", so state is saved before that.
   const lifecycle = new Lifecycle(logger)
     .add("binaries", binaries)
     .add("redis", redis)
     .add("discord-client", client)
-    .add("debug-playback", debugPlayback);
+    .add("players", players);
 
   return { client, commands, components, lifecycle };
 }
