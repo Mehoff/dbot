@@ -32,6 +32,7 @@ export async function redis(): Promise<Client> {
 export const bridgeRedis: BridgeRedis = {
   get: async (key) => (await redis()).get(key),
   sMembers: async (key) => (await redis()).sMembers(key),
+  mGet: async (keyList) => (await redis()).mGet(keyList),
   exists: async (key) => (await (await redis()).exists(key)) > 0,
   xAdd: async (stream, fields, maxLen) =>
     (await redis()).xAdd(stream, "*", fields, {

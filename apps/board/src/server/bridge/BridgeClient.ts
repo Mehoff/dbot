@@ -23,6 +23,7 @@ export interface BridgeRedis {
   get(key: string): Promise<string | null>;
   sMembers(key: string): Promise<string[]>;
   exists(key: string): Promise<boolean>;
+  mGet(keys: string[]): Promise<(string | null)[]>;
   xAdd(stream: string, fields: Record<string, string>, maxLen: number): Promise<string>;
 }
 
@@ -112,6 +113,19 @@ export class BridgeClient {
 
   async getGuildMeta(guildId: string): Promise<GuildMeta | null> {
     return parseJson(await this.redis.get(keys.guildMeta(guildId)), GuildMetaSchema);
+  }
+
+  /** One MGET for many guilds (the overview), in the order given. */
+  async getSnapshots(guildIds: string[]): Promise<(PlayerSnapshot | null)[]> {
+    if (guildIds.length === 0) return [];
+    const raw = await this.redis.mGet(guildIds.map((id) => keys.player(id)));
+    return raw.map((value) => parseJson(value ?? null, PlayerSnapshotSchema));
+  }
+
+  async getGuildMetas(guildIds: string[]): Promise<(GuildMeta | null)[]> {
+    if (guildIds.length === 0) return [];
+    const raw = await this.redis.mGet(guildIds.map((id) => keys.guildMeta(id)));
+    return raw.map((value) => parseJson(value ?? null, GuildMetaSchema));
   }
 
   getBotGuildIds(): Promise<string[]> {

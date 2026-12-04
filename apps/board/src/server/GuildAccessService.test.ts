@@ -22,25 +22,28 @@ const mine: UserGuild[] = [
   { id: D, name: "Just a member", icon: null, owner: false, permissions: "104320577" },
 ];
 
-function setup(botIds: string[], metas: Record<string, Partial<GuildMeta>> = {}) {
+function setup(botIds: string[], metas: Record<string, GuildMeta> = {}) {
   const directory: GuildDirectory = {
     getBotGuildIds: async () => botIds,
-    getGuildMeta: async (id) => {
-      const meta = metas[id];
-      return meta ? ({ name: "", iconUrl: null, ...meta } as GuildMeta) : null; // Only name/iconUrl are read.
-    },
+    getGuildMetas: async (ids) => ids.map((id) => metas[id] ?? null),
   };
   return new GuildAccessService({ list: async () => mine }, directory);
 }
 
 describe("GuildAccessService", () => {
   test("accessible = my guilds ∩ the bot's, with the bot's fresher name, sorted", async () => {
-    const service = setup([A, B, "999999999999999999"], {
-      [A]: { name: "Zeta", iconUrl: "https://cdn/x.png" },
-    });
+    const meta: GuildMeta = {
+      v: 1,
+      guildId: A,
+      name: "Zeta",
+      iconUrl: "https://cdn/x.png",
+      voiceChannels: [],
+      updatedAt: 0,
+    };
+    const service = setup([A, B, "999999999999999999"], { [A]: meta });
     expect(await service.listAccessibleGuilds(user)).toEqual([
-      { id: B, name: "Alpha", iconUrl: null },
-      { id: A, name: "Zeta", iconUrl: "https://cdn/x.png" },
+      { id: B, name: "Alpha", iconUrl: null, meta: null },
+      { id: A, name: "Zeta", iconUrl: "https://cdn/x.png", meta },
     ]);
   });
 

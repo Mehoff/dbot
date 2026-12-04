@@ -11,8 +11,6 @@ const EnvSchema = z.object({
   DISCORD_CLIENT_SECRET: z.string().min(1),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
-  /** F09's "Add bot" button. */
-  NEXT_PUBLIC_BOT_INVITE_URL: z.url().optional(),
 });
 export type Env = z.infer<typeof EnvSchema>;
 

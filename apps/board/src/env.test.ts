@@ -11,10 +11,9 @@ const valid = {
 };
 
 describe("parseEnv", () => {
-  test("accepts a complete env and treats empty optionals as unset", () => {
-    expect(
-      parseEnv({ ...valid, NEXT_PUBLIC_BOT_INVITE_URL: "" }).NEXT_PUBLIC_BOT_INVITE_URL,
-    ).toBeUndefined();
+  test("accepts a complete env and treats empty strings as unset", () => {
+    expect(parseEnv(valid).REDIS_URL).toBe(valid.REDIS_URL);
+    expect(() => parseEnv({ ...valid, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
   });
 
   test("names every bad variable without echoing values", () => {

@@ -12,9 +12,10 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08 is done: Discord login (Better Auth, `server/auth/`), the `/guilds` list (minimal until F09), `GuildAccessService`
+F08 + F09 are done: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
+every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
-Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess`),
+Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview`),
 `requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
 - Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
 - Classes in `server/` take their I/O as small interfaces (`BridgeRedis`, `JsonCache`, `DiscordTokens`, ...) and are
@@ -73,4 +74,4 @@ src/
 ## Env
 
 `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-`DATABASE_URL`, `REDIS_URL`, `NEXT_PUBLIC_BOT_INVITE_URL` (optional).
+`DATABASE_URL`, `REDIS_URL`. The bot invite URL (F09) is built from `DISCORD_CLIENT_ID`.

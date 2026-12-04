@@ -28,6 +28,9 @@ class FakeRedis implements BridgeRedis, BridgeSubscriber {
   async sMembers(key: string) {
     return this.sets.get(key) ?? [];
   }
+  async mGet(keyList: string[]) {
+    return keyList.map((key) => this.values.get(key) ?? null);
+  }
   async exists(key: string) {
     return this.values.has(key);
   }
@@ -115,6 +118,14 @@ describe("BridgeClient reads", () => {
     redis.values.set(keys.player(GUILD_ID), "{not json");
     expect(await client.getSnapshot(GUILD_ID)).toBeNull();
     expect(await client.getGuildMeta(GUILD_ID)).toBeNull();
+  });
+
+  test("many snapshots and metas in one MGET each, in order", async () => {
+    const { redis, client } = setup();
+    redis.values.set(keys.guildMeta(GUILD_ID), "{bad");
+    expect(await client.getSnapshots([GUILD_ID, "111111111111111111"])).toEqual([null, null]);
+    expect(await client.getGuildMetas([GUILD_ID])).toEqual([null]);
+    expect(await client.getSnapshots([])).toEqual([]);
   });
 
   test("bot guilds and heartbeat", async () => {

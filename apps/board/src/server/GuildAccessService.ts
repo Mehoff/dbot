@@ -17,13 +17,19 @@ export interface UserGuildsSource {
 
 export interface GuildDirectory {
   getBotGuildIds(): Promise<string[]>;
-  getGuildMeta(guildId: string): Promise<GuildMeta | null>;
+  /** One MGET: `null` where the bot has no meta. */
+  getGuildMetas(guildIds: string[]): Promise<(GuildMeta | null)[]>;
 }
 
 export interface GuildSummary {
   id: string;
   name: string;
   iconUrl: string | null;
+}
+
+/** A shared guild, with the bot's data about it (voice channels...) for callers that need more. */
+export interface AccessibleGuild extends GuildSummary {
+  meta: GuildMeta | null;
 }
 
 const ADMINISTRATOR = 1n << 3n;
@@ -43,7 +49,7 @@ export class GuildAccessService {
   async listAccessibleGuilds(
     user: SessionUser,
     options: { refresh?: boolean } = {},
-  ): Promise<GuildSummary[]> {
+  ): Promise<AccessibleGuild[]> {
     const [mine, botIds] = await Promise.all([
       this.userGuilds.list(user.id, options),
       this.directory.getBotGuildIds(),
@@ -51,13 +57,13 @@ export class GuildAccessService {
     const bot = new Set(botIds);
     const shared = mine.filter((guild) => bot.has(guild.id));
     // The bot's name/icon are fresher than the user's cached list.
-    const metas = await Promise.all(shared.map((guild) => this.directory.getGuildMeta(guild.id)));
+    const metas = await this.directory.getGuildMetas(shared.map((guild) => guild.id));
     return shared
       .map((guild, i) => {
-        const meta = metas[i];
+        const meta = metas[i] ?? null;
         return meta
-          ? { id: guild.id, name: meta.name, iconUrl: meta.iconUrl }
-          : { id: guild.id, name: guild.name, iconUrl: guildIconUrl(guild) };
+          ? { id: guild.id, name: meta.name, iconUrl: meta.iconUrl, meta }
+          : { id: guild.id, name: guild.name, iconUrl: guildIconUrl(guild), meta };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }
