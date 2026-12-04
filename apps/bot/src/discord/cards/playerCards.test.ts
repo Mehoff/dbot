@@ -75,6 +75,16 @@ describe("playResultCard", () => {
     const [card] = render(playResultCard({ added: [started], started, position: null }));
     expect(texts(card as Json)[0]).toContain("[Artist – Song \\[Live\\]](");
   });
+
+  test("songs added without starting say how to start them", () => {
+    const result = { added: [item("a")], started: null, position: 6 };
+    const [card] = render(playResultCard(result, { waiting: 6 }));
+    expect(texts(card as Json)[0]?.split("\n")).toEqual([
+      `➕ Added ${link("a")} · #6 in queue`,
+      "-# ⏸️ 6 songs waiting · use /resume to start",
+      requested,
+    ]);
+  });
 });
 
 describe("skipCard / stopCard", () => {

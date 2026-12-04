@@ -5,7 +5,13 @@ import type { PlaylistChoice, UrlShape } from "../music/sources/MusicSource.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
 import type { Track, TrackSource } from "../music/Track.ts";
-import type { EnqueueResult, GuildPlayer, SkipResult, StopResult } from "./GuildPlayer.ts";
+import type {
+  EnqueueResult,
+  GuildPlayer,
+  QueueMode,
+  SkipResult,
+  StopResult,
+} from "./GuildPlayer.ts";
 import type { GuildPlayerManager } from "./GuildPlayerManager.ts";
 import { type PlayerError, playerError } from "./playerError.ts";
 import type { EnqueuePosition } from "./TrackQueue.ts";
@@ -21,6 +27,8 @@ export interface PlayOptions {
   position?: EnqueuePosition;
   /** For a URL that carries a playlist (unset: the video for `watch?v=X&list=Y`, the list for `playlist?list=Y`). */
   playlist?: PlaylistChoice;
+  /** What happens to a queue kept from before (F15). Unset: `resume`. `add` never joins voice. */
+  queueMode?: QueueMode;
 }
 
 export type PlayerAction =
@@ -64,16 +72,25 @@ export class PlayerController {
     if (!target.ok) return target;
     const { guild, player } = target.value;
 
+    const enqueue = (tracks: readonly Track[]) =>
+      player.enqueue(tracks, actor, {
+        position: options.position,
+        textChannelId: options.textChannelId,
+        mode: options.queueMode,
+      });
+    // Nothing starts, so there's no voice channel to pick or join.
+    if (options.queueMode === "add") {
+      const tracks = await this.resolveTracks(input, options.playlist);
+      return tracks.ok ? enqueue(tracks.value) : tracks;
+    }
+
     const channel = this.pickVoiceChannel(guild, actor, player, options.voiceChannelId);
     if (!channel.ok) return channel;
     const tracks = await this.resolveTracks(input, options.playlist);
     if (!tracks.ok) return tracks;
     const joined = await player.join(channel.value);
     if (!joined.ok) return joined;
-    return player.enqueue(tracks.value, actor, {
-      position: options.position,
-      textChannelId: options.textChannelId,
-    });
+    return enqueue(tracks.value);
   }
 
   pause(actor: Actor, guildId: string): PlayerResult {

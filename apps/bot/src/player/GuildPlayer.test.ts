@@ -476,3 +476,71 @@ describe("GuildPlayer.restore", () => {
     expect(player.toSnapshot().queue).toEqual([]);
   });
 });
+
+describe("GuildPlayer.enqueue modes (F15)", () => {
+  /** Left voice at 0:30 into t1, with t2 and t3 still queued. */
+  async function kept() {
+    const ctx = await playing(3);
+    ctx.audio.positionMs = 30_000;
+    await ctx.player.leave("alone");
+    await settle();
+    return ctx;
+  }
+
+  test("the snapshot shows where the kept queue's head resumes", async () => {
+    const { player } = await kept();
+    const snapshot = player.toSnapshot();
+    expect(queueIds(snapshot)).toEqual(["t1", "t2", "t3"]);
+    expect(snapshot.resumeAtMs).toBe(30_000);
+  });
+
+  test("resume plays the kept head from where it stopped, then the new track", async () => {
+    const { player, audio } = await kept();
+    await player.join(CHANNEL_ID);
+    await player.enqueue([track("new")], actor, { mode: "resume" });
+    audio.start();
+    expect(audio.started.at(-1)).toEqual({ sourceId: "t1", startAtMs: 30_000 });
+    expect(queueIds(player.toSnapshot())).toEqual(["t2", "t3", "new"]);
+  });
+
+  test("replace drops the kept queue and its resume point, and plays at once", async () => {
+    const { player, audio } = await kept();
+    await player.join(CHANNEL_ID);
+    const result = await player.enqueue([track("new")], actor, { mode: "replace" });
+    audio.start();
+    expect(result.ok && result.value.started?.track.sourceId).toBe("new");
+    expect(audio.started.at(-1)).toEqual({ sourceId: "new", startAtMs: 0 });
+    expect(player.toSnapshot()).toMatchObject({ queue: [], resumeAtMs: null });
+  });
+
+  test("replace also takes over a playing player", async () => {
+    const { player, audio } = await playing(3);
+    await player.enqueue([track("new")], actor, { mode: "replace" });
+    audio.start();
+    expect(player.toSnapshot().current?.track.sourceId).toBe("new");
+    expect(player.toSnapshot().queue).toEqual([]);
+  });
+
+  test("add works while idle, never starts, and keeps the resume point", async () => {
+    const { player, audio } = await kept();
+    const result = await player.enqueue([track("new")], actor, { mode: "add" });
+    expect(result.ok && result.value).toMatchObject({ started: null, position: 4 });
+    expect(player.status).toBe("idle");
+    expect(audio.pending).toBeNull();
+
+    await player.join(CHANNEL_ID);
+    await player.resume();
+    audio.start();
+    expect(audio.started.at(-1)).toEqual({ sourceId: "t1", startAtMs: 30_000 });
+  });
+
+  test("a restart restores a kept queue's resume point", async () => {
+    const { player: before } = await kept();
+    const { player, audio } = createPlayer();
+    await player.restore(before.toSnapshot());
+    await player.join(CHANNEL_ID);
+    await player.resume();
+    audio.start();
+    expect(audio.started).toEqual([{ sourceId: "t1", startAtMs: 30_000 }]);
+  });
+});

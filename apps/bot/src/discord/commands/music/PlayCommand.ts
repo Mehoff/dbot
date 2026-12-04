@@ -1,12 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { type AutocompleteInteraction, ChannelType, SlashCommandBuilder } from "discord.js";
+import type { QueueMode } from "../../../player/GuildPlayer.ts";
 import type { PlayerController, PlayOptions } from "../../../player/PlayerController.ts";
 import { actorOf } from "../../actor.ts";
 import { cardEdit } from "../../cards/card.ts";
 import { playResultCard } from "../../cards/playerCards.ts";
-import { playlistPromptCard, promptExpiredCard } from "../../cards/promptCards.ts";
+import { promptExpiredCard, questionCard } from "../../cards/promptCards.ts";
 import type { PanelControl } from "../../panel/NowPlayingPanelManager.ts";
-import type { PlayPrompts } from "../../prompts/PlayPrompts.ts";
+import { type PlayPrompts, questionsFor, waitingCount } from "../../prompts/PlayPrompts.ts";
 import { unwrap } from "../../UserFacingError.ts";
 import type { CommandContext } from "../CommandContext.ts";
 import { searchChoices, toPlayInput, wantsSearch } from "./autocompleteChoices.ts";
@@ -42,6 +43,16 @@ export class PlayCommand extends MusicCommand {
         .setName("channel")
         .setDescription("Voice channel to play in (default: yours)")
         .addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice),
+    )
+    .addStringOption((option) =>
+      option
+        .setName("queue")
+        .setDescription("Songs left from before: what to do with them (skips the question)")
+        .addChoices(
+          { name: "Resume them, then this", value: "resume" },
+          { name: "Clear them, play this", value: "replace" },
+          { name: "Just add this, don't start", value: "add" },
+        ),
     );
 
   constructor(
@@ -62,24 +73,28 @@ export class PlayCommand extends MusicCommand {
       voiceChannelId: ctx.options.getChannel("channel")?.id,
       position: ctx.options.getBoolean("next") ? "next" : "end",
       playlist: playlist === null ? undefined : playlist ? "all" : "single",
+      // Discord only sends one of the registered choices.
+      queueMode: (ctx.options.getString("queue") as QueueMode | null) ?? undefined,
     };
 
-    // F14: a link that carries a playlist asks first, unless the option already says.
+    // F15 / F14: a kept queue or a playlist link asks first (no I/O, so the prompt is instant).
+    const snapshot = this.controller.getSnapshot(guildId);
     const shape = this.controller.inspectQuery(query);
-    if (!options.playlist && (shape === "track_in_playlist" || shape === "playlist")) {
+    const [first, ...rest] = questionsFor(snapshot, shape, options);
+    if (first) {
       const promptId = this.prompts.open({
         guildId,
         userId: ctx.actor.userId,
         query,
         textChannelId,
         options,
-        pending: ["playlist"],
+        pending: [first, ...rest],
         // The command's token lasts 15 minutes, well past the prompt's minute.
         onExpire: async () => {
           await ctx.interaction.editReply(cardEdit(promptExpiredCard()));
         },
       });
-      await ctx.reply(playlistPromptCard(promptId, shape), { ephemeral: true });
+      await ctx.reply(questionCard(first, promptId, { snapshot, shape }), { ephemeral: true });
       return;
     }
 
@@ -89,8 +104,10 @@ export class PlayCommand extends MusicCommand {
     const enqueued = unwrap(result);
     // Only a successful /play moves the panel. This runs before the panel's render timer fires,
     // so the render for this change already goes to this channel.
-    this.panels.follow(guildId, ctx.interaction.channelId);
-    await ctx.reply(playResultCard(enqueued));
+    this.panels.follow(guildId, textChannelId);
+    await ctx.reply(
+      playResultCard(enqueued, { waiting: waitingCount(this.controller.getSnapshot(guildId)) }),
+    );
   }
 
   override async autocomplete(interaction: AutocompleteInteraction): Promise<void> {

@@ -37,7 +37,8 @@ src/
 │  ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`),
 │  │                      # PlayerButtonHandler (`player:*`, panel), QueueButtonHandler (`queue:page:<n>`),
 │  │                      # PlayPromptButton (`play:<answer>:<promptId>`, F14)
-│  ├─ prompts/            # F14: PlayPrompts (in-memory `/play` questions: take-once, 60s expiry) + applyAnswer
+│  ├─ prompts/            # F14/F15: PlayPrompts (in-memory `/play` questions: take-once, 60s expiry, reopen for
+│  │                      # the next question), applyAnswer, questionsFor (kept queue first, then playlist)
 │  ├─ panel/              # F07: NowPlayingPanelManager (one message per guild, ≤1 edit/2s, re-attach via `keys.panel`),
 │  │                      # PanelMessenger (Discord send/edit/delete seam), panelControls (loop cycle, volume step)
 │  └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent, VoiceStateUpdateEvent

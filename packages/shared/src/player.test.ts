@@ -15,6 +15,11 @@ describe("PlayerSnapshotSchema", () => {
     expect(PlayerSnapshotSchema.safeParse({ ...snapshot, volume: 151 }).success).toBe(false);
   });
 
+  test("reads a snapshot stored before resumeAtMs existed", () => {
+    const { resumeAtMs: _, ...old } = snapshot;
+    expect(PlayerSnapshotSchema.parse(old).resumeAtMs).toBeNull();
+  });
+
   test("rejects a queue item without a uuid", () => {
     const queue = [{ ...item, id: "1" }];
     expect(PlayerSnapshotSchema.safeParse({ ...snapshot, queue }).success).toBe(false);

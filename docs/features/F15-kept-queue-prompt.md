@@ -1,6 +1,6 @@
 # F15: Ask what to do with a kept queue on `/play`
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F04, F07, F14 (`PlayPrompts` mechanism)
+**Status:** Implemented (live check pending) · **Apps:** bot · **Depends on:** F04, F07, F14 (`PlayPrompts` mechanism)
 
 ## Goal
 
@@ -28,6 +28,10 @@ the new song at the end. Instead, the bot asks the user what they want:
 - If the link is also a playlist link (F14), the kept-queue question comes **first**, then the playlist
   question, in the same ephemeral message.
 - An explicit choice skips the prompt: `/play` gets a `queue` option (F07 table) with choices `resume` / `replace` / `add`.
+- As built: `resumeAtMs` is `.default(null)` in the schema, so snapshots F05 stored before it still load. F05 restore
+  now also brings back a kept queue's resume point from it (before, only a playing track's position survived a restart).
+- After "add, don't start" the public result says how many songs wait and to use `/resume`. A `ytm:` autocomplete pick
+  is kept as the prompt's query and still plays exactly that song after the answers.
 - The dashboard (F10) is out of scope: it shows the kept queue already and can clear it with one click.
 
 ## Design
@@ -48,12 +52,12 @@ the new song at the end. Instead, the bot asks the user what they want:
 
 ## Implementation steps
 
-1. `mode` (`resume`/`replace`/`add`) in `GuildPlayer.enqueue` + `PlayOptions.queueMode` + tests
+1. [x] `mode` (`resume`/`replace`/`add`) in `GuildPlayer.enqueue` + `PlayOptions.queueMode` + tests
    (`replace` drops the resume point, `add` works while idle and never starts).
-2. `resumeAtMs` in `PlayerSnapshot` (shared schema + `toSnapshot`) + schema test.
-3. `"kept_queue"` question in `PlayPrompts` / `PlayPromptButton`, including the order with the F14 playlist question.
-4. `/play`: the `queue` option, plus the prompt when nothing is playing and the queue isn't empty.
-5. Update F07's `/play` row and the bot `CLAUDE.md`.
+2. [x] `resumeAtMs` in `PlayerSnapshot` (shared schema + `toSnapshot`) + schema test.
+3. [x] `"kept_queue"` question in `PlayPrompts` / `PlayPromptButton`, including the order with the F14 playlist question.
+4. [x] `/play`: the `queue` option, plus the prompt when nothing is playing and the queue isn't empty.
+5. [x] Update F07's `/play` row and the bot `CLAUDE.md`.
 
 ## Acceptance criteria
 

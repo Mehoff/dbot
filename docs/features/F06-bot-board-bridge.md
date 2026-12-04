@@ -62,7 +62,8 @@ PlayerSnapshot {
   status: "idle"|"connecting"|"connected"|"playing"|"paused",
   voiceChannelId: string|null, textChannelId: string|null,
   current: QueueItemDto|null, positionMs, positionUpdatedAt,
-  queue: QueueItemDto[], loop: "off"|"track"|"queue", volume,
+  queue: QueueItemDto[], resumeAtMs: number|null, // F15: where the queue head resumes (defaults to null)
+  loop: "off"|"track"|"queue", volume,
   pausedReason: "user"|"alone"|null,
   lastError: { code, message, at } | null
 }

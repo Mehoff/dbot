@@ -21,7 +21,13 @@ export function trackLink(item: QueueItem): string {
  * `/play`'s public reply: one compact card saying who queued what. The Now Playing panel carries
  * the details, so this doesn't repeat them.
  */
-export function playResultCard({ added, started, position }: EnqueueResult): Card {
+/**
+ * `waiting`: songs in a queue that isn't playing (F15 "add, don't start"), shown with a hint to start it.
+ */
+export function playResultCard(
+  { added, started, position }: EnqueueResult,
+  options: { waiting?: number } = {},
+): Card {
   const lines: string[] = [];
   const queued = added.filter((item) => item !== started);
   if (started) {
@@ -40,6 +46,9 @@ export function playResultCard({ added, started, position }: EnqueueResult): Car
     // Live tracks count as 0, like TrackQueue.totalDurationMs.
     const totalMs = queued.reduce((sum, item) => sum + (item.track.durationMs ?? 0), 0);
     lines.push(`➕ Added ${bold(countLabel(queued.length, "track"))} · ${formatDuration(totalMs)}`);
+  }
+  if (options.waiting) {
+    lines.push(subtext(`⏸️ ${countLabel(options.waiting, "song")} waiting · use /resume to start`));
   }
   const requester = added[0]?.requestedBy;
   if (requester) lines.push(subtext(`Requested by ${userMention(requester.userId)}`));

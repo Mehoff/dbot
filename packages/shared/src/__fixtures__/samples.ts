@@ -30,6 +30,7 @@ export const snapshot: PlayerSnapshot = {
   positionMs: 12_345,
   positionUpdatedAt: 1_761_000_001_000,
   queue: [],
+  resumeAtMs: null,
   loop: "off",
   volume: 50,
   pausedReason: null,
