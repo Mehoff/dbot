@@ -52,7 +52,7 @@ bot restores each guild, rejoins its voice channel and resumes where it left off
 1. [x] `PlayerStateStore` + checkpoint timer + TTL/active-set rules.
 2. [x] `GuildPlayer.restore(snapshot)` (pure state restore). Start positions reuse the resume point + `AudioPipeline`'s `startAtMs`.
 3. [x] `PlayerRecoveryService` + wiring before `BridgeCommandConsumer.start()`.
-4. [ ] Moved to F07: the Now Playing panel re-attaches to its message id stored in a side key (`hovorylka:guild:{id}:panel`), or posts a new one.
+4. [x] Done in F07: the Now Playing panel re-attaches to its message id stored in a side key (`hovorylka:guild:{id}:panel`), or posts a new one.
 
 ## Acceptance criteria
 

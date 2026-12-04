@@ -11,6 +11,8 @@ export const keys = {
   playerEvents: (guildId: string) => `${PREFIX}:guild:${guildId}:events`,
   /** STRING, JSON `GuildMeta`. */
   guildMeta: (guildId: string) => `${PREFIX}:guild:${guildId}:meta`,
+  /** STRING, JSON `{ channelId, messageId }` of the guild's Discord Now Playing panel (bot-only, F07). */
+  panel: (guildId: string) => `${PREFIX}:guild:${guildId}:panel`,
   /** SET of the guild ids the bot is in. */
   botGuilds: () => `${PREFIX}:bot:guilds`,
   /** STRING, JSON `BotHeartbeat`, with a TTL: missing means the bot is down. */

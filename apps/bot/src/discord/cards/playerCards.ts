@@ -1,32 +1,49 @@
-import { bold, type ContainerBuilder, subtext } from "discord.js";
+import type { LoopMode } from "@hovorylka/shared";
+import { bold, channelMention, hyperlink, subtext, userMention } from "discord.js";
 import { formatTrack } from "../../music/Track.ts";
 import type { EnqueueResult, SkipResult, StopResult } from "../../player/GuildPlayer.ts";
 import type { QueueItem } from "../../player/TrackQueue.ts";
 import { type Card, noticeCard } from "./card.ts";
-import { countLabel, escapeText } from "./format.ts";
-import { trackCard, trackListCard } from "./trackCards.ts";
+import { countLabel, escapeText, formatDuration } from "./format.ts";
 
-const ADDED_HEADING = "➕ Added to the queue";
+export const LOOP_LABELS: Record<LoopMode, string> = {
+  off: "➡️ Loop off",
+  track: "🔂 Repeating the track",
+  queue: "🔁 Repeating the queue",
+};
 
-export function playResultCard({ added, started, position }: EnqueueResult): Card {
-  if (!started) return [addedCard(added, position)];
-  const queued = added.filter((item) => item !== started);
-  // Nothing new started: a queue kept from before the bot left voice plays first.
-  const resumed = queued.length === added.length;
-  const nowPlaying = trackCard({
-    tone: "brand",
-    heading: resumed ? "▶️ Resuming the queue" : "▶️ Now playing",
-    item: started,
-  });
-  return queued.length > 0 ? [nowPlaying, addedCard(queued, position)] : [nowPlaying];
+/** `Artist – Title` as a bold link. */
+export function trackLink(item: QueueItem): string {
+  return bold(hyperlink(escapeText(formatTrack(item.track)), item.track.url));
 }
 
-function addedCard(items: readonly QueueItem[], position: number | null): ContainerBuilder {
-  const [only] = items;
-  if (only && items.length === 1) {
-    return trackCard({ tone: "success", heading: ADDED_HEADING, item: only, position });
+/**
+ * `/play`'s public reply: one compact card saying who queued what. The Now Playing panel carries
+ * the details, so this doesn't repeat them.
+ */
+export function playResultCard({ added, started, position }: EnqueueResult): Card {
+  const lines: string[] = [];
+  const queued = added.filter((item) => item !== started);
+  if (started) {
+    // Nothing new started: a queue kept from before the bot left voice plays first.
+    const resumed = queued.length === added.length;
+    lines.push(
+      resumed
+        ? `▶️ Resuming the queue with ${trackLink(started)}`
+        : `▶️ Playing ${trackLink(started)}`,
+    );
   }
-  return trackListCard({ tone: "success", heading: ADDED_HEADING, items });
+  const [only] = queued;
+  if (only && queued.length === 1) {
+    lines.push(`➕ Added ${trackLink(only)}${position ? ` · #${position} in queue` : ""}`);
+  } else if (queued.length > 1) {
+    // Live tracks count as 0, like TrackQueue.totalDurationMs.
+    const totalMs = queued.reduce((sum, item) => sum + (item.track.durationMs ?? 0), 0);
+    lines.push(`➕ Added ${bold(countLabel(queued.length, "track"))} · ${formatDuration(totalMs)}`);
+  }
+  const requester = added[0]?.requestedBy;
+  if (requester) lines.push(subtext(`Requested by ${userMention(requester.userId)}`));
+  return noticeCard("success", lines.join("\n"));
 }
 
 export function skipCard({ skipped, next }: SkipResult): Card {
@@ -44,3 +61,25 @@ export function stopCard({ cleared }: StopResult): Card {
       : "The queue was already empty";
   return noticeCard("success", `⏹️ Stopped playback\n${subtext(detail)}`);
 }
+
+export const pausedCard = (): Card => noticeCard("success", "⏸️ Paused");
+export const resumedCard = (): Card => noticeCard("success", "▶️ Resumed");
+export const leftCard = (): Card =>
+  noticeCard("success", `👋 Left the voice channel\n${subtext("The queue is kept")}`);
+export const joinedCard = (channelId: string): Card =>
+  noticeCard("success", `🔈 Joined ${channelMention(channelId)}`);
+export const volumeCard = (volume: number, changed: boolean): Card =>
+  noticeCard(
+    "success",
+    `${volume === 0 ? "🔇" : "🔊"} Volume ${changed ? "set to " : ""}${bold(`${volume}%`)}`,
+  );
+export const loopCard = (mode: LoopMode): Card => noticeCard("success", LOOP_LABELS[mode]);
+export const shuffledCard = (count: number): Card =>
+  noticeCard("success", `🔀 Shuffled ${countLabel(count, "track")}`);
+export const clearedCard = (count: number): Card =>
+  noticeCard("success", `🧹 Cleared ${countLabel(count, "track")} from the queue`);
+export const removedCard = (item: QueueItem): Card =>
+  noticeCard("success", `🗑️ Removed ${trackLink(item)}`);
+export const movedCard = (item: QueueItem, position: number): Card =>
+  noticeCard("success", `↕️ Moved ${trackLink(item)} to #${position}`);
+export const panelMovedCard = (): Card => noticeCard("success", "📌 The player panel is now here");

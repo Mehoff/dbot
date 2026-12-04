@@ -36,75 +36,44 @@ function texts(component: Json): string[] {
 const render = (card: Card) => card.map((container) => container.toJSON() as Json);
 
 describe("playResultCard", () => {
-  test("a started track is a brand 'Now playing' card with artwork, link and requester", () => {
-    const started = item("a", { album: "Album", artworkUrl: "https://i.ytimg.com/a.jpg" });
-    const [card, ...rest] = render(playResultCard({ added: [started], started, position: null }));
+  const link = (id: string) =>
+    `**[Artist – Title ${id}](https://music.youtube.com/watch?v=${id})**`;
+  const requested = `-# Requested by <@${USER_ID}>`;
 
-    expect(rest).toEqual([]);
-    expect(card?.accent_color).toBe(CARD_COLORS.brand);
-    expect(card?.components?.[0]?.type).toBe(ComponentType.Section);
-    const [body, meta] = texts(card as Json);
-    expect(body).toBe(
-      "-# ▶️ Now playing\n### [Title a](https://music.youtube.com/watch?v=a)\nArtist · Album",
-    );
-    expect(meta).toBe(`-# ⏱ 3:45 · Requested by <@${USER_ID}>`);
+  test("a started track is one compact success line with the requester", () => {
+    const started = item("a", { artworkUrl: "https://i.ytimg.com/a.jpg" });
+    const cards = render(playResultCard({ added: [started], started, position: null }));
+
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.accent_color).toBe(CARD_COLORS.success);
+    expect(texts(cards[0] as Json)).toEqual([`▶️ Playing ${link("a")}\n${requested}`]);
   });
 
-  test("a track without artwork has no thumbnail section", () => {
-    const started = item("a");
-    const [card] = render(playResultCard({ added: [started], started, position: null }));
-    expect(card?.components?.[0]?.type).toBe(ComponentType.TextDisplay);
-  });
-
-  test("a queued track is a success card with its queue position", () => {
+  test("a queued track shows its queue position", () => {
     const [card] = render(playResultCard({ added: [item("a")], started: null, position: 3 }));
-    expect(card?.accent_color).toBe(CARD_COLORS.success);
-    const [body, meta] = texts(card as Json);
-    expect(body).toStartWith("-# ➕ Added to the queue\n");
-    expect(meta).toBe(`-# ⏱ 3:45 · #3 in queue · Requested by <@${USER_ID}>`);
+    expect(texts(card as Json)).toEqual([`➕ Added ${link("a")} · #3 in queue\n${requested}`]);
   });
 
-  test("a live track shows Live instead of a duration", () => {
-    const started = item("a", { durationMs: null, isLive: true });
-    const [card] = render(playResultCard({ added: [started], started, position: null }));
-    expect(texts(card as Json)[1]).toStartWith("-# ⏱ 🔴 Live ·");
-  });
-
-  test("a playlist shows the started track, then the rest as a capped list", () => {
+  test("a playlist shows the started track and the count of the rest", () => {
     const added = Array.from({ length: 8 }, (_, i) => item(`t${i + 1}`));
-    const cards = render(playResultCard({ added, started: added[0] ?? null, position: 1 }));
-
-    expect(cards.map((card) => card.accent_color)).toEqual([
-      CARD_COLORS.brand,
-      CARD_COLORS.success,
+    const [card] = render(playResultCard({ added, started: added[0] ?? null, position: 1 }));
+    expect(texts(card as Json)).toEqual([
+      `▶️ Playing ${link("t1")}\n➕ Added **7 tracks** · 26:15\n${requested}`,
     ]);
-    const [body, meta] = texts(cards[1] as Json);
-    expect(body?.split("\n")).toEqual([
-      "-# ➕ Added to the queue",
-      "### 7 tracks",
-      "1. Artist – Title t2 · 3:45",
-      "2. Artist – Title t3 · 3:45",
-      "3. Artist – Title t4 · 3:45",
-      "4. Artist – Title t5 · 3:45",
-      "5. Artist – Title t6 · 3:45",
-      "-# …and 2 more",
-    ]);
-    expect(meta).toBe(`-# ⏱ 26:15 total · Requested by <@${USER_ID}>`);
   });
 
-  test("a resumed queue says so and lists what was added", () => {
+  test("a resumed queue says so before what was added", () => {
     const kept = item("old");
-    const cards = render(playResultCard({ added: [item("new")], started: kept, position: 2 }));
-    expect(texts(cards[0] as Json)[0]).toStartWith("-# ▶️ Resuming the queue\n");
-    expect(texts(cards[1] as Json)[1]).toContain("#2 in queue");
+    const [card] = render(playResultCard({ added: [item("new")], started: kept, position: 2 }));
+    expect(texts(card as Json)[0]).toBe(
+      `▶️ Resuming the queue with ${link("old")}\n➕ Added ${link("new")} · #2 in queue\n${requested}`,
+    );
   });
 
   test("titles are escaped inside the link", () => {
     const started = item("a", { title: "Song [Live]" });
     const [card] = render(playResultCard({ added: [started], started, position: null }));
-    expect(texts(card as Json)[0]).toContain(
-      "### [Song \\[Live\\]](https://music.youtube.com/watch?v=a)",
-    );
+    expect(texts(card as Json)[0]).toContain("[Artist – Song \\[Live\\]](");
   });
 });
 

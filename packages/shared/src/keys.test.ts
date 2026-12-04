@@ -8,6 +8,7 @@ describe("keys", () => {
     expect(keys.player(GUILD_ID)).toBe(`hovorylka:guild:${GUILD_ID}:player`);
     expect(keys.playerEvents(GUILD_ID)).toBe(`hovorylka:guild:${GUILD_ID}:events`);
     expect(keys.guildMeta(GUILD_ID)).toBe(`hovorylka:guild:${GUILD_ID}:meta`);
+    expect(keys.panel(GUILD_ID)).toBe(`hovorylka:guild:${GUILD_ID}:panel`);
   });
 
   test("namespaces replies by instance id", () => {
@@ -23,6 +24,7 @@ describe("keys", () => {
       keys.player(GUILD_ID),
       keys.playerEvents(GUILD_ID),
       keys.guildMeta(GUILD_ID),
+      keys.panel(GUILD_ID),
       keys.botGuilds(),
       keys.botHeartbeat(),
       keys.activePlayers(),

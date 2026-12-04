@@ -24,7 +24,7 @@ The architecture must not block any of these.
 | [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                | F03                 | Done                             |
 | [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Implemented (live check pending) |
 | [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board | F04                 | Implemented (live check pending) |
-| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Planned                          |
+| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Implemented (live check pending) |
 | [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Planned                          |
 | [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Planned                          |
 | [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Planned                          |

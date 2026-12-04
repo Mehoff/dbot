@@ -13,14 +13,30 @@ import { RedisConnection } from "./core/RedisConnection.ts";
 import { CommandRegistry } from "./discord/commands/CommandRegistry.ts";
 import { EightBallCommand } from "./discord/commands/fun/EightBallCommand.ts";
 import { PingCommand } from "./discord/commands/fun/PingCommand.ts";
+import { ClearCommand } from "./discord/commands/music/ClearCommand.ts";
+import { JoinCommand } from "./discord/commands/music/JoinCommand.ts";
+import { LeaveCommand } from "./discord/commands/music/LeaveCommand.ts";
+import { LoopCommand } from "./discord/commands/music/LoopCommand.ts";
+import { MoveCommand } from "./discord/commands/music/MoveCommand.ts";
+import { NowPlayingCommand } from "./discord/commands/music/NowPlayingCommand.ts";
+import { PauseCommand } from "./discord/commands/music/PauseCommand.ts";
 import { PlayCommand } from "./discord/commands/music/PlayCommand.ts";
+import { QueueCommand } from "./discord/commands/music/QueueCommand.ts";
+import { RemoveCommand } from "./discord/commands/music/RemoveCommand.ts";
+import { ResumeCommand } from "./discord/commands/music/ResumeCommand.ts";
+import { ShuffleCommand } from "./discord/commands/music/ShuffleCommand.ts";
 import { SkipCommand } from "./discord/commands/music/SkipCommand.ts";
 import { StopCommand } from "./discord/commands/music/StopCommand.ts";
+import { VolumeCommand } from "./discord/commands/music/VolumeCommand.ts";
 import { ComponentRegistry } from "./discord/components/ComponentRegistry.ts";
+import { PlayerButtonHandler } from "./discord/components/PlayerButtonHandler.ts";
+import { QueueButtonHandler } from "./discord/components/QueueButtonHandler.ts";
 import { EventRegistry } from "./discord/events/EventRegistry.ts";
 import { InteractionCreateEvent } from "./discord/events/InteractionCreateEvent.ts";
 import { ReadyEvent } from "./discord/events/ReadyEvent.ts";
 import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts";
+import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.ts";
+import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
@@ -123,14 +139,37 @@ export function buildApp(config: Config, logger: Logger): App {
   const heartbeat = new BotHeartbeat(redis, { version: packageJson.version }, bridgeLogger);
   const consumer = new BridgeCommandConsumer(redisStream, redis, controller, bridgeLogger);
 
+  // Discord UX (F07): one self-updating Now Playing panel per guild.
+  const panels = new NowPlayingPanelManager(
+    new DiscordPanelMessenger(client),
+    redis,
+    logger.child({ component: "panel" }),
+    { boardUrl: config.boardUrl },
+  );
+  players.on("created", (player) => panels.attach(player));
+
   const commands = new CommandRegistry()
     .register(new PingCommand())
     .register(new EightBallCommand())
-    .register(new PlayCommand(controller))
+    .register(new PlayCommand(controller, panels))
+    .register(new PauseCommand(controller))
+    .register(new ResumeCommand(controller))
     .register(new SkipCommand(controller))
-    .register(new StopCommand(controller));
+    .register(new StopCommand(controller))
+    .register(new LeaveCommand(controller))
+    .register(new JoinCommand(controller))
+    .register(new VolumeCommand(controller))
+    .register(new QueueCommand(controller))
+    .register(new NowPlayingCommand(controller, panels))
+    .register(new RemoveCommand(controller))
+    .register(new MoveCommand(controller))
+    .register(new ShuffleCommand(controller))
+    .register(new ClearCommand(controller))
+    .register(new LoopCommand(controller));
 
-  const components = new ComponentRegistry();
+  const components = new ComponentRegistry()
+    .register(new PlayerButtonHandler(controller))
+    .register(new QueueButtonHandler(controller));
 
   new EventRegistry(logger)
     .register(new ReadyEvent(logger))
@@ -143,6 +182,7 @@ export function buildApp(config: Config, logger: Logger): App {
   // Started in this order, stopped in reverse: the consumer stops taking commands first, and
   // players drop their voice connections before the client goes. Persistence saves the final
   // positions before the players are destroyed, and recovery finishes before board commands come in.
+  // The panels start rendering only after recovery, so they re-attach to their old messages.
   const lifecycle = new Lifecycle(logger)
     .add("binaries", binaries)
     .add("redis", redis)
@@ -153,6 +193,7 @@ export function buildApp(config: Config, logger: Logger): App {
     .add("guild-directory", directory)
     .add("heartbeat", heartbeat)
     .add("player-recovery", recovery)
+    .add("panels", panels)
     .add("bridge-consumer", consumer);
 
   return { client, commands, components, lifecycle };

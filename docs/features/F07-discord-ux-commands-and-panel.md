@@ -1,6 +1,6 @@
 # F07: Discord UX: slash commands + Now Playing panel
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F04 (F05 for panel re-attach)
+**Status:** Implemented (live check pending) · **Apps:** bot · **Depends on:** F04 (F05 for panel re-attach)
 
 ## Goal
 
@@ -17,6 +17,18 @@ YouTube Music search, and one persistent, self-updating **Now Playing panel** pe
 - Every reply, the panel and `/queue` are **Components V2 cards** built from `discord/cards/`
   ([F16](F16-rich-reply-cards.md)): tones, track card, list card, `CommandContext.reply(card, { ephemeral })`.
   Where this spec says "embed", read "card".
+- **Panel channel follows `/play`** (owner, 2026-12-04): a successful `/play` from another text channel deletes the old panel
+  message and posts it there. `/nowplaying` re-posts it at the bottom of the current channel. Without a Discord `/play`
+  (dashboard sessions) it goes to the voice channel's built-in chat.
+- **`/play` replies compactly** (owner): one public success line ("▶️ Playing X" / "➕ Added X · #3 in queue" /
+  "➕ Added 12 tracks · 45:00" + "Requested by @user"). The panel carries the details, so they aren't repeated.
+- **Idle panel** (owner): edited once to "Nothing playing" with its buttons disabled, then forgotten (Redis key deleted),
+  so the next session posts a fresh panel at the bottom of the chat.
+- **`BOARD_URL`** (owner): optional bot env now. Unset → no "Open dashboard" button.
+- The panel renders nothing until F05 recovery has finished (`Lifecycle`: `panels` starts after `player-recovery`):
+  a restored player passes through idle, and rendering that would forget the old message instead of re-attaching.
+- Confirmations for every other command are ephemeral (`/skip` and `/stop` included). A `connecting` player gets no
+  panel render (it's a moment away from playing).
 
 ## Commands
 
@@ -62,12 +74,12 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 
 ## Implementation steps
 
-1. Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
+1. [x] Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
    `guildId`/`actor`/voice channel and maps `PlayerError` → message (shared messages map from `@hovorylka/shared`).
-2. `/play` autocomplete + the `ytm:` value scheme.
-3. Panel manager, card builder in `discord/cards/` (a pure function from `PlayerSnapshot` → `Card`, for testability), button handlers.
+2. [x] `/play` autocomplete + the `ytm:` value scheme.
+3. [x] Panel manager, card builder in `discord/cards/` (a pure function from `PlayerSnapshot` → `Card`, for testability), button handlers.
    Panel edits must keep sending V2 components: a V2 message can't go back to `content`/`embeds`.
-4. Queue paging buttons. Re-register commands.
+4. [x] Queue paging buttons. Re-register commands (`bun run register`, done by the operator at the live check).
 
 ## Acceptance criteria
 
@@ -87,4 +99,4 @@ Snapshot → embed payload (pure, golden tests), the edit throttle with fake tim
 
 ## Open questions
 
-- Should the panel be pinned / sent to a fixed "music" channel per guild instead of following `/play`? (Default: follows `/play`. A per-guild setting can come later.)
+None. (Panel channel: answered above. A fixed per-guild music channel can come later as a setting.)

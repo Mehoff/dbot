@@ -29,6 +29,8 @@ const EnvSchema = z.object({
   DEV_GUILD_ID: optional(SnowflakeSchema),
 
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  /** The dashboard's public base URL, for the panel's "Open dashboard" button (no button when unset). */
+  BOARD_URL: optional(z.url()),
 
   FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
   YTDLP_PATH: z.string().min(1).default("yt-dlp"),
@@ -68,6 +70,7 @@ export class Config {
     readonly devGuildId: string | undefined;
   };
   readonly redisUrl: string;
+  readonly boardUrl: string | undefined;
   readonly audio: {
     readonly ffmpegPath: string;
     readonly ytDlpPath: string;
@@ -97,6 +100,7 @@ export class Config {
       devGuildId: env.DEV_GUILD_ID,
     };
     this.redisUrl = env.REDIS_URL;
+    this.boardUrl = env.BOARD_URL;
     this.audio = {
       ffmpegPath: env.FFMPEG_PATH,
       ytDlpPath: env.YTDLP_PATH,
