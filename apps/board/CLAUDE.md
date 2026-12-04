@@ -12,10 +12,12 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08 + F09 are done: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
+F08 + F09 + F10 are done. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
+server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
+pure `playerState` helpers). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
 every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
-Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview`),
+Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands`),
 `requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
 - Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
 - Classes in `server/` take their I/O as small interfaces (`BridgeRedis`, `JsonCache`, `DiscordTokens`, ...) and are

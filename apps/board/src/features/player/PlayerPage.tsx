@@ -1,0 +1,178 @@
+"use client";
+
+import LibraryMusicIcon from "@mui/icons-material/LibraryMusic";
+import PlayCircleIcon from "@mui/icons-material/PlayCircle";
+import QueueMusicIcon from "@mui/icons-material/QueueMusic";
+import SearchIcon from "@mui/icons-material/Search";
+import {
+  Alert,
+  BottomNavigation,
+  BottomNavigationAction,
+  Box,
+  Chip,
+  Grid,
+  Paper,
+  Stack,
+  Tab,
+  Tabs,
+  Typography,
+  useMediaQuery,
+} from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { useCallback, useState } from "react";
+import { NowPlayingCard } from "./NowPlayingCard";
+import { isInVoice, type PlayerView } from "./playerState";
+import { QueueList } from "./QueueList";
+import { type EnqueueHandler, SearchPanel } from "./SearchPanel";
+import { ToastProvider, useToast } from "./Toaster";
+import { TransportControls } from "./TransportControls";
+import { usePlayerActions } from "./usePlayerActions";
+import { usePlayerStream } from "./usePlayerStream";
+import { VoiceChannelPicker } from "./VoiceChannelPicker";
+import { VolumeSlider } from "./VolumeSlider";
+
+type Panel = "player" | "queue" | "search";
+
+export function PlayerPage(props: { guildId: string; initial: PlayerView }) {
+  return (
+    <ToastProvider>
+      <Player {...props} />
+    </ToastProvider>
+  );
+}
+
+function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) {
+  const notify = useToast();
+  const onNotice = useCallback(
+    (event: { level: "info" | "error"; message: string }) => notify(event.message, event.level),
+    [notify],
+  );
+  const { view, connection } = usePlayerStream(guildId, initial, onNotice);
+  const actions = usePlayerActions(guildId);
+  const { run } = actions;
+  const mobile = useMediaQuery(useTheme().breakpoints.down("md"));
+  const [panel, setPanel] = useState<Panel>("player");
+  const [tab, setTab] = useState<"queue" | "search">(view.snapshot?.current ? "queue" : "search");
+  const [picker, setPicker] = useState<{
+    title: string;
+    proceed: (channelId: string) => void;
+  } | null>(null);
+
+  /** In voice: run now. Otherwise ask for a channel first (F10's picker flow). */
+  const withChannel = (title: string, then: (voiceChannelId: string | undefined) => void) => {
+    if (isInVoice(view.snapshot)) then(undefined);
+    else setPicker({ title, proceed: then });
+  };
+
+  const onEnqueue: EnqueueHandler = (target, position) =>
+    withChannel("Play in…", async (voiceChannelId) => {
+      const ok = await run({
+        type: "play",
+        input:
+          "track" in target
+            ? { track: { source: target.track.source, sourceId: target.track.sourceId } }
+            : { query: target.url },
+        position,
+        ...(voiceChannelId ? { voiceChannelId } : {}),
+        ...("playlist" in target && target.playlist !== undefined
+          ? { playlist: target.playlist }
+          : {}),
+      });
+      if (ok) notify(position === "next" ? "Playing next" : "Added to the queue", "success");
+    });
+
+  const offline = !view.botOnline;
+  const nowPlaying = (
+    <Stack spacing={2}>
+      <NowPlayingCard view={view} />
+      <TransportControls
+        view={view}
+        actions={actions}
+        withChannel={withChannel}
+        onMove={() =>
+          setPicker({
+            title: "Move to…",
+            proceed: (id) => void run({ type: "join", voiceChannelId: id }),
+          })
+        }
+      />
+      <VolumeSlider view={view} run={run} />
+    </Stack>
+  );
+  const queue = <QueueList view={view} run={run} />;
+  const search = <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />;
+
+  return (
+    <Stack spacing={2} sx={{ pb: mobile ? 8 : 0 }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Typography variant="h5" component="h1" noWrap>
+          {view.meta?.name ?? "Player"}
+        </Typography>
+        <Chip
+          size="small"
+          variant="outlined"
+          color={connection === "live" ? "success" : "warning"}
+          label={
+            connection === "live"
+              ? "Live"
+              : connection === "connecting"
+                ? "Connecting…"
+                : "Reconnecting…"
+          }
+        />
+      </Stack>
+      {offline && (
+        <Alert severity="error">The bot is offline. Controls come back when it does.</Alert>
+      )}
+
+      {mobile ? (
+        <>
+          {panel === "player" && nowPlaying}
+          {panel === "queue" && queue}
+          {panel === "search" && search}
+          <Paper sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 2 }} elevation={3}>
+            <BottomNavigation
+              value={panel}
+              onChange={(_, value: Panel) => setPanel(value)}
+              showLabels
+            >
+              <BottomNavigationAction value="player" label="Player" icon={<PlayCircleIcon />} />
+              <BottomNavigationAction value="queue" label="Queue" icon={<QueueMusicIcon />} />
+              <BottomNavigationAction value="search" label="Search" icon={<SearchIcon />} />
+            </BottomNavigation>
+          </Paper>
+        </>
+      ) : (
+        <Grid container spacing={3}>
+          <Grid size={{ md: 5 }}>{nowPlaying}</Grid>
+          <Grid size={{ md: 7 }}>
+            <Tabs
+              value={tab}
+              onChange={(_, value: "queue" | "search") => setTab(value)}
+              sx={{ mb: 2 }}
+            >
+              <Tab value="queue" label="Queue" icon={<LibraryMusicIcon />} iconPosition="start" />
+              <Tab value="search" label="Search" icon={<SearchIcon />} iconPosition="start" />
+            </Tabs>
+            <Box>{tab === "queue" ? queue : search}</Box>
+          </Grid>
+        </Grid>
+      )}
+
+      <VoiceChannelPicker
+        meta={view.meta}
+        open={picker !== null}
+        title={picker?.title ?? ""}
+        onClose={() => setPicker(null)}
+        onPick={(channelId) => {
+          picker?.proceed(channelId);
+          setPicker(null);
+        }}
+      />
+    </Stack>
+  );
+}

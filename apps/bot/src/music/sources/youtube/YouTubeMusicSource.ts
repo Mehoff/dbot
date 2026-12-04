@@ -1,3 +1,4 @@
+import { parseYouTubeUrl, youTubeUrlShape } from "@hovorylka/shared";
 import type { Innertube } from "youtubei.js";
 import type { Logger } from "../../../core/Logger.ts";
 import { classifyUnavailableReason, StreamUnavailableError } from "../../streams/StreamResolver.ts";
@@ -5,7 +6,6 @@ import type { ResolvedInput, Track } from "../../Track.ts";
 import type { MusicSource, ResolveOptions, UrlShape } from "../MusicSource.ts";
 import type { InnertubeProvider } from "./InnertubeProvider.ts";
 import { type ListItemLike, trackFromBasicInfo, trackFromListItem } from "./mapTrack.ts";
-import { parseYouTubeUrl, youTubeUrlShape } from "./youtubeUrl.ts";
 
 /** Metadata lookups use a client that needs no PO token and returns basic info for most videos. */
 const METADATA_CLIENT = "ANDROID_VR";

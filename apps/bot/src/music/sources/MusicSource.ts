@@ -10,7 +10,9 @@ export interface ResolveOptions {
 }
 
 /** What a URL points at, read from the URL alone (no I/O). */
-export type UrlShape = "track" | "track_in_playlist" | "playlist";
+export type { UrlShape } from "@hovorylka/shared";
+
+import type { UrlShape } from "@hovorylka/shared";
 
 /** A provider of tracks (search, URL → metadata). Knows nothing about streams or voice. */
 export interface MusicSource {

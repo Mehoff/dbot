@@ -68,3 +68,10 @@ export {
   type UnavailableReason,
 } from "./playerErrors.ts";
 export { BRIDGE_PROTOCOL_VERSION, type BridgeProtocolVersion } from "./protocol.ts";
+export {
+  parseYouTubeUrl,
+  URL_SHAPES,
+  type UrlShape,
+  type YouTubeUrl,
+  youTubeUrlShape,
+} from "./youtubeUrl.ts";

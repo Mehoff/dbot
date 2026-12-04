@@ -6,6 +6,7 @@ import { BridgeClient } from "./bridge/BridgeClient.ts";
 import { DiscordUserGuildsService } from "./discord/DiscordUserGuildsService.ts";
 import { GuildAccessService } from "./GuildAccessService.ts";
 import { GuildOverviewService } from "./GuildOverviewService.ts";
+import { PlayerCommandService } from "./player/PlayerCommandService.ts";
 import { bridgeRedis, bridgeSubscriber, jsonCache } from "./redis.ts";
 
 function create() {
@@ -16,7 +17,8 @@ function create() {
   const userGuilds = new DiscordUserGuildsService(discordTokens, jsonCache);
   const guildAccess = new GuildAccessService(userGuilds, bridge);
   const overview = new GuildOverviewService(guildAccess, bridge, env().DISCORD_CLIENT_ID);
-  return { bridge, userGuilds, guildAccess, overview };
+  const commands = new PlayerCommandService(guildAccess, bridge);
+  return { bridge, userGuilds, guildAccess, overview, commands };
 }
 
 const store = globalThis as typeof globalThis & { __hovorylkaServices?: ReturnType<typeof create> };

@@ -51,7 +51,7 @@ src/
 │  └─ playerError.ts      # PlayerError { code, message } from the shared messages map
 └─ music/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput
-   ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (URL parsing, mapping, Innertube)
+   ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (mapping, Innertube; URL parsing is `parseYouTubeUrl` in @hovorylka/shared)
    ├─ streams/            # StreamResolver, StreamResolverChain, Youtubei- and YtDlpStreamResolver
    ├─ search/SearchCache.ts
    ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection

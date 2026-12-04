@@ -1,4 +1,6 @@
-import type { UrlShape } from "../MusicSource.ts";
+/** What a YouTube URL points at: one video, a video inside a playlist, or a whole playlist. */
+export const URL_SHAPES = ["track", "track_in_playlist", "playlist"] as const;
+export type UrlShape = (typeof URL_SHAPES)[number];
 
 export type YouTubeUrl =
   | { kind: "track"; videoId: string; playlistId?: string }
@@ -67,6 +69,10 @@ function toUrl(input: string): URL | null {
   }
 }
 
+/**
+ * Pure on purpose: the bot (resolving) and the board (asking "whole playlist?" before sending, F10)
+ * classify links the same way.
+ */
 /** What a YouTube URL points at, or null if it isn't one. */
 export function youTubeUrlShape(input: string): UrlShape | null {
   const parsed = parseYouTubeUrl(input);
