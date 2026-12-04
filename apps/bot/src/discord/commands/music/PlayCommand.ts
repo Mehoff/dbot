@@ -1,9 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { type AutocompleteInteraction, ChannelType, SlashCommandBuilder } from "discord.js";
-import type { PlayerController } from "../../../player/PlayerController.ts";
+import type { PlayerController, PlayOptions } from "../../../player/PlayerController.ts";
 import { actorOf } from "../../actor.ts";
+import { cardEdit } from "../../cards/card.ts";
 import { playResultCard } from "../../cards/playerCards.ts";
+import { playlistPromptCard, promptExpiredCard } from "../../cards/promptCards.ts";
 import type { PanelControl } from "../../panel/NowPlayingPanelManager.ts";
+import type { PlayPrompts } from "../../prompts/PlayPrompts.ts";
 import { unwrap } from "../../UserFacingError.ts";
 import type { CommandContext } from "../CommandContext.ts";
 import { searchChoices, toPlayInput, wantsSearch } from "./autocompleteChoices.ts";
@@ -30,7 +33,9 @@ export class PlayCommand extends MusicCommand {
     .addBooleanOption((option) =>
       option
         .setName("playlist")
-        .setDescription("For a video in a playlist: add the whole playlist"),
+        .setDescription(
+          "Playlist link: true = whole playlist, false = just the video (skips the question)",
+        ),
     )
     .addChannelOption((option) =>
       option
@@ -42,25 +47,45 @@ export class PlayCommand extends MusicCommand {
   constructor(
     controller: PlayerController,
     private readonly panels: PanelControl,
+    private readonly prompts: PlayPrompts,
   ) {
     super(controller);
   }
 
   async execute(ctx: CommandContext): Promise<void> {
     const guildId = this.guildId(ctx);
+    const query = ctx.options.getString("query", true);
+    const textChannelId = ctx.interaction.channelId;
+    const playlist = ctx.options.getBoolean("playlist");
+    const options: PlayOptions = {
+      textChannelId,
+      voiceChannelId: ctx.options.getChannel("channel")?.id,
+      position: ctx.options.getBoolean("next") ? "next" : "end",
+      playlist: playlist === null ? undefined : playlist ? "all" : "single",
+    };
+
+    // F14: a link that carries a playlist asks first, unless the option already says.
+    const shape = this.controller.inspectQuery(query);
+    if (!options.playlist && (shape === "track_in_playlist" || shape === "playlist")) {
+      const promptId = this.prompts.open({
+        guildId,
+        userId: ctx.actor.userId,
+        query,
+        textChannelId,
+        options,
+        pending: ["playlist"],
+        // The command's token lasts 15 minutes, well past the prompt's minute.
+        onExpire: async () => {
+          await ctx.interaction.editReply(cardEdit(promptExpiredCard()));
+        },
+      });
+      await ctx.reply(playlistPromptCard(promptId, shape), { ephemeral: true });
+      return;
+    }
+
     // Resolving the query (and joining voice) can take a few seconds.
     await ctx.defer();
-    const result = await this.controller.play(
-      ctx.actor,
-      guildId,
-      toPlayInput(ctx.options.getString("query", true)),
-      {
-        textChannelId: ctx.interaction.channelId,
-        voiceChannelId: ctx.options.getChannel("channel")?.id,
-        position: ctx.options.getBoolean("next") ? "next" : "end",
-        playlist: ctx.options.getBoolean("playlist") ?? undefined,
-      },
-    );
+    const result = await this.controller.play(ctx.actor, guildId, toPlayInput(query), options);
     const enqueued = unwrap(result);
     // Only a successful /play moves the panel. This runs before the panel's render timer fires,
     // so the render for this change already goes to this channel.

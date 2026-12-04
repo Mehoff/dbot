@@ -42,6 +42,9 @@ notices. All of it is updated live over SSE.
 - `VolumeSlider`: MUI Slider 0–150, local state while dragging, a debounced (150ms) `setVolume` + a final commit on release.
 - `SearchPanel`: debounced (300ms) search input → results list (artwork, title, artists, duration) with actions **Play next** / **Add to queue**,
   plus a "paste a URL" path (no search; sends `play { query: url }`). Results are cached in Query by query string.
+  A pasted link that carries a playlist (`watch?v=X&list=Y`, `playlist?list=Y`) asks "Whole playlist or just this
+  video?" first, like Discord's F14 prompt (owner, 2026-12-04), and sends the answer as `play.playlist` (true / false).
+  Detect the shape on the board with a small URL check mirroring the bot's `youTubeUrlShape`.
 - `QueueList`: virtualized if > 100 items. Drag & drop reorder with `@dnd-kit/sortable` (optimistic move, `queueMove { itemId, toIndex }`, rollback on error),
   remove button per item, shuffle + clear (clear asks for confirmation), total duration, requester avatar per item.
 - `VoiceChannelPicker`: dialog listing `guildMeta.voiceChannels` (name, member count, disabled if `!canJoin`). Used by Play/Add when `status === "idle"` and by "Move to…".

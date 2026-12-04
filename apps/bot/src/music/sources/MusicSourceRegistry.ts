@@ -1,6 +1,6 @@
 import type { SearchCache } from "../search/SearchCache.ts";
 import type { ResolvedInput, Track, TrackSource } from "../Track.ts";
-import type { MusicSource, ResolveOptions } from "./MusicSource.ts";
+import type { MusicSource, ResolveOptions, UrlShape } from "./MusicSource.ts";
 
 /**
  * Picks a source for user input: a URL goes to the source that recognises it, free text goes
@@ -25,9 +25,14 @@ export class MusicSourceRegistry {
 
   forUrl(input: string): MusicSource | null {
     for (const source of this.sources.values()) {
-      if (source.canHandle(input)) return source;
+      if (source.inspectUrl(input)) return source;
     }
     return null;
+  }
+
+  /** What a URL points at (no I/O), or null for free text and unknown URLs. */
+  inspectUrl(input: string): UrlShape | null {
+    return this.forUrl(input)?.inspectUrl(input) ?? null;
   }
 
   /** URL → its track/playlist. Free text → the first search result, or null if none. */

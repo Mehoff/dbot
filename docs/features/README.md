@@ -31,7 +31,7 @@ The architecture must not block any of these.
 | [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Planned                          |
 | [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Planned                          |
 | [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Planned                          |
-| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Planned                          |
+| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |
 | [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Planned                          |
 | [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                | F04                 | Implemented (live check pending) |
 

@@ -2,10 +2,10 @@ import type { Innertube } from "youtubei.js";
 import type { Logger } from "../../../core/Logger.ts";
 import { classifyUnavailableReason, StreamUnavailableError } from "../../streams/StreamResolver.ts";
 import type { ResolvedInput, Track } from "../../Track.ts";
-import type { MusicSource, ResolveOptions } from "../MusicSource.ts";
+import type { MusicSource, ResolveOptions, UrlShape } from "../MusicSource.ts";
 import type { InnertubeProvider } from "./InnertubeProvider.ts";
 import { type ListItemLike, trackFromBasicInfo, trackFromListItem } from "./mapTrack.ts";
-import { parseYouTubeUrl } from "./youtubeUrl.ts";
+import { parseYouTubeUrl, youTubeUrlShape } from "./youtubeUrl.ts";
 
 /** Metadata lookups use a client that needs no PO token and returns basic info for most videos. */
 const METADATA_CLIENT = "ANDROID_VR";
@@ -19,15 +19,22 @@ export class YouTubeMusicSource implements MusicSource {
     private readonly logger: Logger,
   ) {}
 
-  canHandle(input: string): boolean {
-    return parseYouTubeUrl(input) !== null;
+  inspectUrl(input: string): UrlShape | null {
+    return youTubeUrlShape(input);
   }
 
   async resolve(input: string, options: ResolveOptions = {}): Promise<ResolvedInput> {
     const parsed = parseYouTubeUrl(input);
     if (!parsed) throw new Error(`Not a YouTube URL: ${input}`);
-    if (parsed.kind === "playlist") return this.getPlaylist(parsed.playlistId);
-    if (parsed.playlistId && options.playlist) return this.getPlaylist(parsed.playlistId);
+    if (parsed.kind === "playlist") {
+      if (options.playlist !== "single") return this.getPlaylist(parsed.playlistId);
+      // "Just this video" on a bare playlist link: its first track.
+      // An empty list goes back as it is: the controller reports "nothing found".
+      const list = await this.getPlaylist(parsed.playlistId, 1);
+      const [first] = list.tracks;
+      return first ? { kind: "track", track: first } : list;
+    }
+    if (parsed.playlistId && options.playlist === "all") return this.getPlaylist(parsed.playlistId);
     return { kind: "track", track: await this.getTrack(parsed.videoId) };
   }
 
@@ -57,20 +64,23 @@ export class YouTubeMusicSource implements MusicSource {
     }, false);
   }
 
-  private async getPlaylist(playlistId: string): Promise<ResolvedInput> {
+  private async getPlaylist(
+    playlistId: string,
+    limit = this.maxPlaylistTracks,
+  ): Promise<Extract<ResolvedInput, { kind: "playlist" }>> {
     return this.withSession(async (yt) => {
       let page = await yt.music.getPlaylist(playlistId);
       const name = page.header && "title" in page.header ? String(page.header.title) : "Playlist";
-      const tracks: Track[] = this.mapItems(page.items, this.maxPlaylistTracks);
-      while (tracks.length < this.maxPlaylistTracks && page.has_continuation) {
+      const tracks: Track[] = this.mapItems(page.items, limit);
+      while (tracks.length < limit && page.has_continuation) {
         page = await page.getContinuation();
-        tracks.push(...this.mapItems(page.items, this.maxPlaylistTracks - tracks.length));
+        tracks.push(...this.mapItems(page.items, limit - tracks.length));
       }
       return {
         kind: "playlist",
         name,
         tracks,
-        truncated: tracks.length >= this.maxPlaylistTracks && page.has_continuation,
+        truncated: tracks.length >= limit && page.has_continuation,
       };
     });
   }

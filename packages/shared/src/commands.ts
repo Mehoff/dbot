@@ -32,7 +32,7 @@ export const BridgeActionSchema = z.discriminatedUnion("type", [
     /** The dashboard's channel picker. Otherwise the bot's channel, then the actor's. */
     voiceChannelId: SnowflakeSchema.optional(),
     position: z.enum(ENQUEUE_POSITIONS).optional(),
-    /** For a `watch?v=X&list=Y` URL: enqueue the whole list. */
+    /** For a URL with a playlist: true = the whole list, false = just the video (a bare playlist link: its first track). Unset: the video for `watch?v=X&list=Y`, the list for `playlist?list=Y`. */
     playlist: z.boolean().optional(),
   }),
   z.object({ type: z.literal("pause") }),

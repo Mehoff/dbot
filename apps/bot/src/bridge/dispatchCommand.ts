@@ -34,7 +34,7 @@ export async function dispatchCommand(
       const result = await controller.play(actor, guildId, action.input, {
         voiceChannelId: action.voiceChannelId,
         position: action.position,
-        playlist: action.playlist,
+        playlist: action.playlist === undefined ? undefined : action.playlist ? "all" : "single",
       });
       return result.ok ? ok(toPlayResult(result.value)) : result;
     }

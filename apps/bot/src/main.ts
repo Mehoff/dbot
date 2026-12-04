@@ -30,6 +30,7 @@ import { StopCommand } from "./discord/commands/music/StopCommand.ts";
 import { VolumeCommand } from "./discord/commands/music/VolumeCommand.ts";
 import { ComponentRegistry } from "./discord/components/ComponentRegistry.ts";
 import { PlayerButtonHandler } from "./discord/components/PlayerButtonHandler.ts";
+import { PlayPromptButton } from "./discord/components/PlayPromptButton.ts";
 import { QueueButtonHandler } from "./discord/components/QueueButtonHandler.ts";
 import { EventRegistry } from "./discord/events/EventRegistry.ts";
 import { InteractionCreateEvent } from "./discord/events/InteractionCreateEvent.ts";
@@ -37,6 +38,7 @@ import { ReadyEvent } from "./discord/events/ReadyEvent.ts";
 import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts";
 import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.ts";
 import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
+import { PlayPrompts } from "./discord/prompts/PlayPrompts.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
@@ -147,11 +149,13 @@ export function buildApp(config: Config, logger: Logger): App {
     { boardUrl: config.boardUrl },
   );
   players.on("created", (player) => panels.attach(player));
+  // F14: questions /play asks before enqueuing (whole playlist or just this video).
+  const prompts = new PlayPrompts(logger.child({ component: "prompts" }));
 
   const commands = new CommandRegistry()
     .register(new PingCommand())
     .register(new EightBallCommand())
-    .register(new PlayCommand(controller, panels))
+    .register(new PlayCommand(controller, panels, prompts))
     .register(new PauseCommand(controller))
     .register(new ResumeCommand(controller))
     .register(new SkipCommand(controller))
@@ -169,7 +173,8 @@ export function buildApp(config: Config, logger: Logger): App {
 
   const components = new ComponentRegistry()
     .register(new PlayerButtonHandler(controller))
-    .register(new QueueButtonHandler(controller));
+    .register(new QueueButtonHandler(controller))
+    .register(new PlayPromptButton(controller, prompts, panels));
 
   new EventRegistry(logger)
     .register(new ReadyEvent(logger))
@@ -194,6 +199,7 @@ export function buildApp(config: Config, logger: Logger): App {
     .add("heartbeat", heartbeat)
     .add("player-recovery", recovery)
     .add("panels", panels)
+    .add("prompts", prompts)
     .add("bridge-consumer", consumer);
 
   return { client, commands, components, lifecycle };

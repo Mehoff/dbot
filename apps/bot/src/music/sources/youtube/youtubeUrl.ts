@@ -1,3 +1,5 @@
+import type { UrlShape } from "../MusicSource.ts";
+
 export type YouTubeUrl =
   | { kind: "track"; videoId: string; playlistId?: string }
   | { kind: "playlist"; playlistId: string };
@@ -63,4 +65,12 @@ function toUrl(input: string): URL | null {
   } catch {
     return null;
   }
+}
+
+/** What a YouTube URL points at, or null if it isn't one. */
+export function youTubeUrlShape(input: string): UrlShape | null {
+  const parsed = parseYouTubeUrl(input);
+  if (!parsed) return null;
+  if (parsed.kind === "playlist") return "playlist";
+  return parsed.playlistId ? "track_in_playlist" : "track";
 }

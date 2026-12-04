@@ -53,7 +53,20 @@ describe("dispatchCommand", () => {
       actor,
       GUILD_ID,
       { query: "rick" },
-      { voiceChannelId: undefined, position: "next", playlist: true },
+      { voiceChannelId: undefined, position: "next", playlist: "all" },
+    ]);
+  });
+
+  test("maps playlist false to just the video, and unset to the default", async () => {
+    const controller = new FakeController();
+    await dispatchCommand(
+      controller,
+      command({ type: "play", input: { query: "a" }, playlist: false }),
+    );
+    await dispatchCommand(controller, command({ type: "play", input: { query: "b" } }));
+    expect(controller.calls.map((call) => call.args[3])).toMatchObject([
+      { playlist: "single" },
+      { playlist: undefined },
     ]);
   });
 

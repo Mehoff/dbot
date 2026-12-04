@@ -1,6 +1,7 @@
 import { type Actor, type LoopMode, MAX_VOLUME, type PlayerSnapshot } from "@hovorylka/shared";
 import type { Client, Guild } from "discord.js";
 import { err, ok, type Result } from "../core/Result.ts";
+import type { PlaylistChoice, UrlShape } from "../music/sources/MusicSource.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
 import type { Track, TrackSource } from "../music/Track.ts";
@@ -18,8 +19,8 @@ export interface PlayOptions {
   /** Set by Discord `/play`, so the Now Playing panel knows where to go. */
   textChannelId?: string;
   position?: EnqueuePosition;
-  /** For a `watch?v=X&list=Y` URL: enqueue the whole list. */
-  playlist?: boolean;
+  /** For a URL that carries a playlist (unset: the video for `watch?v=X&list=Y`, the list for `playlist?list=Y`). */
+  playlist?: PlaylistChoice;
 }
 
 export type PlayerAction =
@@ -139,6 +140,11 @@ export class PlayerController {
     return ok(await this.sources.search(query, limit));
   }
 
+  /** What a URL query points at, without any I/O (Discord asks about playlists before resolving). */
+  inspectQuery(query: string): UrlShape | null {
+    return this.sources.inspectUrl(query);
+  }
+
   getSnapshot(guildId: string): PlayerSnapshot {
     return this.players.snapshot(guildId);
   }
@@ -189,7 +195,7 @@ export class PlayerController {
 
   private async resolveTracks(
     input: PlayInput,
-    playlist: boolean | undefined,
+    playlist: PlaylistChoice | undefined,
   ): Promise<Result<readonly Track[], PlayerError>> {
     try {
       if ("track" in input) return ok([await this.sources.getTrack(input.track)]);
