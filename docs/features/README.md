@@ -72,3 +72,11 @@ Every feature file uses: **Status · Goal · Locked decisions · Scope (in/out) 
 Implementation steps · Acceptance criteria · Testing · Risks & gotchas · Open questions**.
 When implementing, tick off steps, set Status to `Done`, and move answered open questions
 into "Locked decisions".
+
+## Backlog (not scheduled)
+
+- **`ws` 8.22.0 → ≥ 8.23.0 (bot, high).** [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr):
+  memory exhaustion via unbounded automatic pong responses. Comes in through `discord.js` / `@discordjs/voice`. The fix
+  is inside their ranges, so `bun audit fix` only bumps the lockfile. Reported by `bun audit` on 2026-12-04.
+- **`esbuild` (dev only, moderate).** [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99) through
+  `drizzle-kit`. Only affects esbuild's dev server, which drizzle-kit doesn't run: no action unless drizzle-kit updates it.
