@@ -21,7 +21,7 @@ mainly concern this app are F06 and F08–F11.
 - TanStack Query for client cache. Server-rendered initial data is hydrated into it, then SSE patches it
 - zod for every input (server actions, route handlers, SSE payloads via `@hovorylka/shared`)
 - Better Auth with the Discord social provider, Drizzle adapter, Postgres (`@hovorylka/db`)
-- Redis client: `redis` (node-redis), added in F06, for snapshots, pub/sub (SSE fan-out) and caches.
+- Redis client: `redis` (node-redis), added in F08 (with the F06 `BridgeClient`), for snapshots, pub/sub (SSE fan-out) and caches.
   Never `Bun.redis` here, because the board runs on Node
 
 ## Boundaries

@@ -11,7 +11,9 @@ mainly concern this app are F02–F07 and F11.
 
 F02 (skeleton), F03 (audio engine) and F04 (player + queue) are done. Playback is controlled through
 `PlayerController` (`player/`). Discord has a minimal `/play`, `/skip` and `/stop` (`discord/commands/music/`);
-F07 adds the rest of the commands and the Now Playing panel.
+F07 adds the rest of the commands and the Now Playing panel. F06's bot side (`bridge/`) publishes snapshots,
+notices, the guild directory and a heartbeat, and runs board commands from the Redis stream. F05 (`persistence/`)
+saves every snapshot to Redis and restores players (queue, position, voice channel) on boot.
 
 ```
 src/
@@ -19,7 +21,12 @@ src/
 ├─ register-commands.ts   # `bun run register` (builds the graph, PUTs commands, no login)
 ├─ bootstrap.ts           # env → Config (exit 1 on error) + logger, shared by both entries
 ├─ core/                  # Config, Logger, HovorylkaClient, Lifecycle, Result,
-│                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter)
+│                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter), streamReply
+├─ persistence/           # F05: PlayerStateStore (snapshot SET/TTL, active set, 5s position checkpoints, final save),
+│                         # planRecovery (pure boot decision), PlayerRecoveryService (restore + rejoin on boot)
+├─ bridge/                # F06: PlayerEventPublisher (snapshot save + PUBLISH, notices), GuildDirectoryPublisher
+│                         # (botGuilds + guildMeta), BotHeartbeat, BridgeCommandConsumer (stream → dispatchCommand
+│                         # → PlayerController → reply), guildMeta (Guild → GuildMeta)
 ├─ discord/
 │  ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
 │  ├─ cards/              # F16: Components V2 cards (pure): card (tones, payloads), format, trackCards, playerCards
@@ -118,6 +125,10 @@ Rules:
 - Bun APIs go through adapters: child processes via `ProcessRunner`, Redis via `RedisConnection`. Don't call
   `Bun.spawn`/`Bun.redis` elsewhere (keeps a Node switch cheap and lets tests fake them)
 - `bun scripts/voice-spike.ts [--file x.mp3] [--channel id]`: standalone voice check (no Redis, no music stack)
+- `bun run bridge <action> <guildId> [args] [--user id] [--channel id]`: send one bridge command to the running bot
+  and print the reply. `bun run bridge watch <guildId>` prints that guild's player events
+- Redis connections: `redis` (everything) and `redis-stream` (blocking XREADGROUP only). A subscribed connection
+  can't run other commands, so anything that subscribes needs its own `RedisConnection`
 - Docs for Bun APIs: `node_modules/bun-types/docs/**.mdx`
 
 ## Env

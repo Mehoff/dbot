@@ -392,11 +392,87 @@ describe("GuildPlayer", () => {
     await player.clearQueue();
     expect(player.toSnapshot().queue).toEqual([]);
   });
+});
 
-  test("restartAt replays the current track from a position", async () => {
-    const { player, audio } = await playing(1);
-    await player.restartAt(42_000);
+describe("GuildPlayer.restore", () => {
+  /** A snapshot of a player that was playing t1 at 90s with t2, t3 queued. */
+  async function saved() {
+    const { player, audio } = await playing(3);
+    await player.setVolume(80);
+    await player.setLoop("queue");
+    audio.positionMs = 90_000;
+    await settle();
+    return player.toSnapshot();
+  }
+
+  test("restores the queue with the current track first, idle", async () => {
+    const snapshot = await saved();
+    const { player, audio } = createPlayer();
+    expect(await player.restore(snapshot)).toBe(true);
+    await settle();
+
+    const restored = player.toSnapshot();
+    expect(restored.status).toBe("idle");
+    expect(restored.current).toBeNull();
+    expect(queueIds(restored)).toEqual(["t1", "t2", "t3"]);
+    expect(restored.queue[0]).toEqual(snapshot.current ?? undefined);
+    expect(restored.queue.slice(1)).toEqual(snapshot.queue);
+    expect(restored).toMatchObject({ volume: 80, loop: "queue" });
+    expect(audio.volume).toBe(80);
+  });
+
+  test("continues the snapshot's version", async () => {
+    const snapshot = await saved();
+    const { player } = createPlayer();
+    const versions: number[] = [];
+    player.on("stateChanged", (s) => versions.push(s.version));
+    await player.restore(snapshot);
+    await settle();
+    expect(versions).toEqual([snapshot.version + 1]);
+  });
+
+  test("resumes the current track at its saved position once the queue starts", async () => {
+    const snapshot = await saved();
+    const { player, audio } = createPlayer();
+    await player.restore(snapshot);
+    await player.join(CHANNEL_ID);
+    await player.resume();
     audio.start();
-    expect(audio.started.at(-1)).toEqual({ sourceId: "t1", startAtMs: 42_000 });
+    expect(audio.started).toEqual([{ sourceId: "t1", startAtMs: 90_000 }]);
+  });
+
+  test("starts a live track from the live edge", async () => {
+    const snapshot = await saved();
+    const live = snapshot.current && {
+      ...snapshot.current,
+      track: { ...snapshot.current.track, isLive: true, durationMs: null },
+    };
+    const { player, audio } = createPlayer();
+    await player.restore({ ...snapshot, current: live });
+    await player.join(CHANNEL_ID);
+    await player.resume();
+    audio.start();
+    expect(audio.started).toEqual([{ sourceId: "t1", startAtMs: 0 }]);
+  });
+
+  test("a paused restore stays paused once the stream starts", async () => {
+    const snapshot = await saved();
+    const { player, audio } = createPlayer();
+    await player.restore({ ...snapshot, status: "paused", pausedReason: "user" });
+    await player.join(CHANNEL_ID);
+    await player.resume();
+    await player.pause();
+    audio.start();
+    await settle();
+    expect(player.status).toBe("paused");
+    expect(audio.paused).toBe(true);
+  });
+
+  test("leaves a player that is already in use alone", async () => {
+    const snapshot = await saved();
+    const { player } = await playing(1);
+    expect(await player.restore(snapshot)).toBe(false);
+    expect(player.toSnapshot().current?.track.sourceId).toBe("t1");
+    expect(player.toSnapshot().queue).toEqual([]);
   });
 });

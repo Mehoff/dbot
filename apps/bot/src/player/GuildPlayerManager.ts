@@ -36,6 +36,10 @@ export class GuildPlayerManager
     return this.players.get(guildId);
   }
 
+  list(): GuildPlayer[] {
+    return [...this.players.values()];
+  }
+
   getOrCreate(guild: Guild): GuildPlayer {
     const existing = this.players.get(guild.id);
     if (existing) return existing;

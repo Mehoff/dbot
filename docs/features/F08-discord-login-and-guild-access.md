@@ -1,6 +1,6 @@
 # F08: Discord login & guild access
 
-**Status:** Planned · **Apps:** board, db · **Depends on:** F01, F06 (bot guild directory)
+**Status:** Planned · **Apps:** board, db, shared · **Depends on:** F01, F06 (contract + bot side)
 
 ## Goal
 
@@ -47,6 +47,10 @@ Drizzle adapter, then commit the schema + a drizzle-kit migration. `account` sto
 
 ## Implementation steps
 
+0. Board side of the bridge, moved here from F06 (it had no caller before this feature): `env.ts` (zod),
+   `server/redis.ts` (node-redis `redis`, approved 2026-10-27: main + subscriber clients cached on `globalThis`), and
+   `BridgeClient` as described in [F06 §Board side](F06-bot-board-bridge.md#board-side-appsboardsrcserverbridge),
+   with timeout/correlation tests against an in-memory fake. Add `keys.userGuilds(userId)` to `@hovorylka/shared`.
 1. Discord application: add the OAuth2 redirect `http://localhost:3000/api/auth/callback/discord` (and prod later). Same app as the bot, so `DISCORD_CLIENT_ID` is shared and the client secret is board-only.
 2. Install Better Auth, generate the schema into `packages/db`, migrate.
 3. `auth.ts`, the route handler, auth client, `requireSession()`, the proxy/middleware redirect.

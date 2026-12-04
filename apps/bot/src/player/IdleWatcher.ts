@@ -6,7 +6,7 @@ export interface Timers {
   schedule(callback: () => void, ms: number): () => void;
 }
 
-const realTimers: Timers = {
+export const realTimers: Timers = {
   schedule: (callback, ms) => {
     const timer = setTimeout(callback, ms);
     return () => clearTimeout(timer);

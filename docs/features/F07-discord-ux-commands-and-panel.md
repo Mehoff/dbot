@@ -49,7 +49,7 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 
 - `NowPlayingPanelManager` (bot, `src/discord/panel/`): one `NowPlayingPanel` per guild. It subscribes to `stateChanged`.
 - **Channel:** the `textChannelId` of the last Discord `/play`. For dashboard-started sessions with no text channel,
-  use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`) for F05 re-attach.
+  use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`, add a `keys.panel` builder). On boot, after F05's recovery, the panel re-attaches to that message, or posts a new one (moved here from F05 step 4).
 - **Content (V2 card, `brand` tone, buttons in action rows inside the container):** artwork thumbnail, title (linked), artists, `requested by @user`, duration with the
   **Discord timestamp** of the expected end (`<t:...:R>`) instead of a live progress bar (no edit spam), volume,
   loop mode, the next 3 queue items, status line (paused / alone-paused / error notice).

@@ -1,4 +1,9 @@
+import packageJson from "../package.json" with { type: "json" };
 import { bootstrap } from "./bootstrap.ts";
+import { BotHeartbeat } from "./bridge/BotHeartbeat.ts";
+import { BridgeCommandConsumer } from "./bridge/BridgeCommandConsumer.ts";
+import { GuildDirectoryPublisher } from "./bridge/GuildDirectoryPublisher.ts";
+import { PlayerEventPublisher } from "./bridge/PlayerEventPublisher.ts";
 import type { Config, ResolverName } from "./core/Config.ts";
 import { HovorylkaClient } from "./core/HovorylkaClient.ts";
 import { Lifecycle } from "./core/Lifecycle.ts";
@@ -25,6 +30,8 @@ import type { StreamResolver } from "./music/streams/StreamResolver.ts";
 import { StreamResolverChain } from "./music/streams/StreamResolverChain.ts";
 import { YoutubeiStreamResolver } from "./music/streams/YoutubeiStreamResolver.ts";
 import { YtDlpStreamResolver } from "./music/streams/YtDlpStreamResolver.ts";
+import { PlayerRecoveryService } from "./persistence/PlayerRecoveryService.ts";
+import { PlayerStateStore } from "./persistence/PlayerStateStore.ts";
 import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
 import { IdleWatcher } from "./player/IdleWatcher.ts";
 import { PlayerController } from "./player/PlayerController.ts";
@@ -43,7 +50,13 @@ export interface App {
 export function buildApp(config: Config, logger: Logger): App {
   const client = new HovorylkaClient(config.discord.token);
   const runner = new BunProcessRunner();
-  const redis = new RedisConnection(config.redisUrl, logger.child({ component: "redis" }));
+  const redisLogger = logger.child({ component: "redis" });
+  const redis = new RedisConnection(config.redisUrl, redisLogger);
+  // Blocking XREADGROUP ties a connection up for seconds, so the command stream gets its own.
+  const redisStream = new RedisConnection(
+    config.redisUrl,
+    redisLogger.child({ connection: "stream" }),
+  );
 
   // Music: sources (search/metadata) and stream resolvers (play time only).
   const musicLogger = logger.child({ component: "music" });
@@ -97,6 +110,19 @@ export function buildApp(config: Config, logger: Logger): App {
   );
   players.on("created", (player) => idle.watch(player));
 
+  // Persistence (F05): snapshots in Redis, restored on boot.
+  const persistenceLogger = logger.child({ component: "persistence" });
+  const state = new PlayerStateStore(redis, () => players.list(), persistenceLogger);
+
+  // Bridge (F06): state out to the board, commands in from it. Redis is the only rendezvous.
+  const bridgeLogger = logger.child({ component: "bridge" });
+  const events = new PlayerEventPublisher(redis, state, bridgeLogger);
+  const recovery = new PlayerRecoveryService(client, players, state, events, persistenceLogger);
+  players.on("created", (player) => events.attach(player));
+  const directory = new GuildDirectoryPublisher(client, redis, bridgeLogger);
+  const heartbeat = new BotHeartbeat(redis, { version: packageJson.version }, bridgeLogger);
+  const consumer = new BridgeCommandConsumer(redisStream, redis, controller, bridgeLogger);
+
   const commands = new CommandRegistry()
     .register(new PingCommand())
     .register(new EightBallCommand())
@@ -114,13 +140,20 @@ export function buildApp(config: Config, logger: Logger): App {
 
   logger.debug({ resolvers: streams.resolverNames }, "Stream resolvers");
 
-  // Started in this order, stopped in reverse: players drop their voice connections before the
-  // client goes. F05 adds persistence after "players", so state is saved before that.
+  // Started in this order, stopped in reverse: the consumer stops taking commands first, and
+  // players drop their voice connections before the client goes. Persistence saves the final
+  // positions before the players are destroyed, and recovery finishes before board commands come in.
   const lifecycle = new Lifecycle(logger)
     .add("binaries", binaries)
     .add("redis", redis)
+    .add("redis-stream", redisStream)
     .add("discord-client", client)
-    .add("players", players);
+    .add("players", players)
+    .add("persistence", state)
+    .add("guild-directory", directory)
+    .add("heartbeat", heartbeat)
+    .add("player-recovery", recovery)
+    .add("bridge-consumer", consumer);
 
   return { client, commands, components, lifecycle };
 }

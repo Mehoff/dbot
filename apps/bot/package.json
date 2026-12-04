@@ -7,6 +7,7 @@
     "dev": "bun --watch src/main.ts",
     "start": "bun src/main.ts",
     "register": "bun src/register-commands.ts",
+    "bridge": "bun scripts/bridge-send.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },

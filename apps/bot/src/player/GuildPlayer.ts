@@ -301,12 +301,30 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     });
   }
 
-  /** Replays the current track from `positionMs`. Internal: used by restart recovery (F05). */
-  restartAt(positionMs: number): Promise<Result<void, PlayerError>> {
+  /**
+   * Restart recovery (F05): takes over a persisted snapshot. The player stays idle and, as after
+   * leave(), the current track goes back to the front of the queue and resumes at its saved
+   * position once the queue starts (join + resume). Returns false, changing nothing, when the
+   * player is already in use (someone ran `/play` while the bot was still restoring).
+   */
+  restore(snapshot: PlayerSnapshot): Promise<boolean> {
     return this.exclusive(() => {
-      if (!this.current) return err(playerError("nothing_playing"));
-      this.playItem(this.current, positionMs);
-      return ok();
+      if (this._status !== "idle" || this.queue.size > 0) return false;
+      const { current } = snapshot;
+      this.queue.enqueue(current ? [current, ...snapshot.queue] : snapshot.queue);
+      this.resumePoint =
+        current && !current.track.isLive && snapshot.positionMs > 0
+          ? { itemId: current.id, positionMs: snapshot.positionMs }
+          : null;
+      this.loop = snapshot.loop;
+      this.volume = snapshot.volume;
+      this.audio.setVolume(this.volume);
+      this.textChannelId = snapshot.textChannelId;
+      this.lastError = snapshot.lastError;
+      // Carry on counting, or the dashboard would drop the new snapshots as stale.
+      this.version = Math.max(this.version, snapshot.version);
+      this.changed();
+      return true;
     });
   }
 

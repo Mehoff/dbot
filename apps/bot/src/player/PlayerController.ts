@@ -1,5 +1,5 @@
 import { type Actor, type LoopMode, MAX_VOLUME, type PlayerSnapshot } from "@hovorylka/shared";
-import { type Client, type Guild, PermissionFlagsBits } from "discord.js";
+import type { Client, Guild } from "discord.js";
 import { err, ok, type Result } from "../core/Result.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
@@ -8,6 +8,7 @@ import type { EnqueueResult, GuildPlayer, SkipResult, StopResult } from "./Guild
 import type { GuildPlayerManager } from "./GuildPlayerManager.ts";
 import { type PlayerError, playerError } from "./playerError.ts";
 import type { EnqueuePosition } from "./TrackQueue.ts";
+import { canSpeakIn } from "./voicePermissions.ts";
 
 export type PlayInput = { query: string } | { track: { source: TrackSource; sourceId: string } };
 
@@ -178,15 +179,11 @@ export class PlayerController {
     return err(playerError("no_voice_channel"));
   }
 
-  /** Checked up front: without Connect/Speak the join would only fail after a 20s timeout. */
   private checkJoinable(guild: Guild, channelId: string): Result<string, PlayerError> {
     const channel = guild.channels.cache.get(channelId);
     if (!channel?.isVoiceBased()) return err(playerError("voice_channel_invalid"));
-    const me = guild.members.me;
-    const required = [PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
-    if (!me || !channel.permissionsFor(me).has(required)) {
+    if (!canSpeakIn(channel, guild.members.me))
       return err(playerError("missing_voice_permissions"));
-    }
     return ok(channel.id);
   }
 

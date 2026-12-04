@@ -15,7 +15,7 @@ export type PausedReason = (typeof PAUSED_REASONS)[number];
 
 export const MAX_VOLUME = 150;
 
-const EpochMsSchema = z.number().int().nonnegative();
+export const EpochMsSchema = z.number().int().nonnegative();
 
 /** Mirrors the bot's `Track`. Never carries a stream URL. */
 export const TrackDtoSchema = z.object({

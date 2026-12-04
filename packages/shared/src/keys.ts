@@ -1,10 +1,26 @@
 /**
  * Redis key builders. Every Redis key in the workspace is built here, never as a literal
- * at the call site. F06 adds the player/bridge keys.
+ * at the call site.
  */
 const PREFIX = "hovorylka";
 
 export const keys = {
+  /** STRING, JSON `PlayerSnapshot`: the latest state, read by the board and restored by F05. */
+  player: (guildId: string) => `${PREFIX}:guild:${guildId}:player`,
+  /** PUBSUB channel of `PlayerEvent`s for one guild. */
+  playerEvents: (guildId: string) => `${PREFIX}:guild:${guildId}:events`,
+  /** STRING, JSON `GuildMeta`. */
+  guildMeta: (guildId: string) => `${PREFIX}:guild:${guildId}:meta`,
+  /** SET of the guild ids the bot is in. */
+  botGuilds: () => `${PREFIX}:bot:guilds`,
+  /** STRING, JSON `BotHeartbeat`, with a TTL: missing means the bot is down. */
+  botHeartbeat: () => `${PREFIX}:bot:heartbeat`,
+  /** SET of guild ids with a stored `player` snapshot (F05 restores these on boot). */
+  activePlayers: () => `${PREFIX}:bot:active-players`,
+  /** STREAM of `BridgeCommand`s, read by the bot's consumer group. */
+  commands: () => `${PREFIX}:commands`,
+  /** PUBSUB channel of `BridgeReply`s for one board instance (or CLI run). */
+  replies: (instanceId: string) => `${PREFIX}:replies:${instanceId}`,
   /** Cached search results for one (source, query, limit). `hash` is computed by the caller. */
-  searchCache: (hash: string) => `${PREFIX}:search:${hash}`,
+  searchCache: (hash: string) => `${PREFIX}:cache:search:${hash}`,
 } as const;
