@@ -31,7 +31,10 @@ import { formatTime } from "./playerState";
 
 const DEBOUNCE_MS = 300;
 
-export type EnqueueTarget = { track: TrackDto } | { url: string; playlist?: boolean };
+/** A known track (search result, history row): only its source id is sent. Or a pasted link. */
+export type EnqueueTarget =
+  | { track: Pick<TrackDto, "source" | "sourceId"> }
+  | { url: string; playlist?: boolean };
 export type EnqueueHandler = (target: EnqueueTarget, position: "next" | "end") => void;
 
 /** Search YouTube Music through the bot, or paste a link. */

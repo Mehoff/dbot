@@ -4,7 +4,13 @@
  * Must stay runtime-agnostic (no Bun- or Node-only APIs): it is imported by the bot (Bun)
  * and by the board (Next.js on Node).
  */
-export { type Actor, ActorSchema, SnowflakeSchema } from "./actor.ts";
+export {
+  ACTOR_ORIGINS,
+  type Actor,
+  type ActorOrigin,
+  ActorSchema,
+  SnowflakeSchema,
+} from "./actor.ts";
 export {
   BRIDGE_ERROR_CODES,
   BRIDGE_ERROR_MESSAGES,

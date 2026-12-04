@@ -64,6 +64,9 @@ Drizzle adapter, then commit the schema + a drizzle-kit migration. `account` sto
 - Better Auth 1.7. The schema in `packages/db/src/schema/auth.ts` is hand-written to Better Auth's core tables (camelCase
   fields, snake_case columns), plus `user.discord_id` (an `additionalFields` entry filled by `mapProfileToUser`), so the
   session carries the Discord id the bridge `Actor` needs without a join. Migration `0000_better_auth`.
+  The field must not be `input: false`: Better Auth drops such fields from `mapProfileToUser` too, which left it NULL
+  and bounced every login back to `/`. Instead `/update-user` is in `disabledPaths`, so only the Discord profile writes
+  it, and `overrideUserInfoOnSignIn` re-applies the profile on each login (fresh name/avatar, fills a missing id).
 - Sessions: `storeSessionInDatabase: true` + Redis `secondaryStorage` (under `keys.auth(...)`) + 5 min cookie cache.
   A new session clears the user's guild cache (`databaseHooks.session.create.after`), so login always refetches.
 - In 1.7 `auth.api.getAccessToken` takes the Better Auth **account row id** (`{ accountId, userId }`), so `discordTokens`

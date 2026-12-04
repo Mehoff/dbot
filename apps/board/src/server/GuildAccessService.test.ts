@@ -71,6 +71,7 @@ describe("GuildAccessService", () => {
       userId: "123456789012345678",
       displayName: "Illia",
       avatarUrl: "https://cdn.discordapp.com/avatars/1/a.png",
+      origin: "dashboard",
     });
     expect(setup([]).toActor(user)).not.toHaveProperty("avatarUrl");
   });

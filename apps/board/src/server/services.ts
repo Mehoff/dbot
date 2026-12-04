@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import { env } from "../env.ts";
 import { discordTokens } from "./auth/session.ts";
 import { BridgeClient } from "./bridge/BridgeClient.ts";
+import { db } from "./db.ts";
 import { DiscordUserGuildsService } from "./discord/DiscordUserGuildsService.ts";
 import { GuildAccessService } from "./GuildAccessService.ts";
 import { GuildOverviewService } from "./GuildOverviewService.ts";
+import { HistoryService } from "./history/HistoryService.ts";
 import { PlayerCommandService } from "./player/PlayerCommandService.ts";
 import { bridgeRedis, bridgeSubscriber, jsonCache } from "./redis.ts";
 
@@ -18,7 +20,8 @@ function create() {
   const guildAccess = new GuildAccessService(userGuilds, bridge);
   const overview = new GuildOverviewService(guildAccess, bridge, env().DISCORD_CLIENT_ID);
   const commands = new PlayerCommandService(guildAccess, bridge);
-  return { bridge, userGuilds, guildAccess, overview, commands };
+  const history = new HistoryService(db());
+  return { bridge, userGuilds, guildAccess, overview, commands, history };
 }
 
 const store = globalThis as typeof globalThis & { __hovorylkaServices?: ReturnType<typeof create> };

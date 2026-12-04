@@ -29,6 +29,8 @@ const EnvSchema = z.object({
   DEV_GUILD_ID: optional(SnowflakeSchema),
 
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  /** Postgres for the play history (F11). Unset: history is off (playback never depends on it). */
+  DATABASE_URL: optional(z.url()),
   /** The dashboard's public base URL, for the panel's "Open dashboard" button (no button when unset). */
   BOARD_URL: optional(z.url()),
 
@@ -70,6 +72,7 @@ export class Config {
     readonly devGuildId: string | undefined;
   };
   readonly redisUrl: string;
+  readonly databaseUrl: string | undefined;
   readonly boardUrl: string | undefined;
   readonly audio: {
     readonly ffmpegPath: string;
@@ -100,6 +103,7 @@ export class Config {
       devGuildId: env.DEV_GUILD_ID,
     };
     this.redisUrl = env.REDIS_URL;
+    this.databaseUrl = env.DATABASE_URL;
     this.boardUrl = env.BOARD_URL;
     this.audio = {
       ffmpegPath: env.FFMPEG_PATH,

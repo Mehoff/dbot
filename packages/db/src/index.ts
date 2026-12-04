@@ -4,4 +4,11 @@
  * Exports schema only. Each app creates its own connection with the driver that fits
  * its runtime (bot: drizzle-orm/bun-sql, board: a Node driver).
  */
+
+export {
+  HISTORY_END_REASONS,
+  HISTORY_VIA,
+  type HistoryEndReason,
+  type HistoryVia,
+} from "./schema/history.ts";
 export * as schema from "./schema/index.ts";

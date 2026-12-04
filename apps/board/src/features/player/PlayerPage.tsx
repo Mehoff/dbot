@@ -1,5 +1,6 @@
 "use client";
 
+import HistoryIcon from "@mui/icons-material/History";
 import LibraryMusicIcon from "@mui/icons-material/LibraryMusic";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import QueueMusicIcon from "@mui/icons-material/QueueMusic";
@@ -20,6 +21,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useCallback, useState } from "react";
+import { HistoryList } from "../history/HistoryList";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { isInVoice, type PlayerView } from "./playerState";
 import { QueueList } from "./QueueList";
@@ -31,9 +33,10 @@ import { usePlayerStream } from "./usePlayerStream";
 import { VoiceChannelPicker } from "./VoiceChannelPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
-type Panel = "player" | "queue" | "search";
+type Panel = "player" | "queue" | "search" | "history";
+type SideTab = "queue" | "search" | "history";
 
-export function PlayerPage(props: { guildId: string; initial: PlayerView }) {
+export function PlayerPage(props: { guildId: string; initial: PlayerView; initialTab?: SideTab }) {
   return (
     <ToastProvider>
       <Player {...props} />
@@ -41,7 +44,15 @@ export function PlayerPage(props: { guildId: string; initial: PlayerView }) {
   );
 }
 
-function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) {
+function Player({
+  guildId,
+  initial,
+  initialTab,
+}: {
+  guildId: string;
+  initial: PlayerView;
+  initialTab?: SideTab;
+}) {
   const notify = useToast();
   const onNotice = useCallback(
     (event: { level: "info" | "error"; message: string }) => notify(event.message, event.level),
@@ -51,8 +62,10 @@ function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) 
   const actions = usePlayerActions(guildId);
   const { run } = actions;
   const mobile = useMediaQuery(useTheme().breakpoints.down("md"));
-  const [panel, setPanel] = useState<Panel>("player");
-  const [tab, setTab] = useState<"queue" | "search">(view.snapshot?.current ? "queue" : "search");
+  const [panel, setPanel] = useState<Panel>(initialTab ?? "player");
+  const [tab, setTab] = useState<SideTab>(
+    initialTab ?? (view.snapshot?.current ? "queue" : "search"),
+  );
   const [picker, setPicker] = useState<{
     title: string;
     proceed: (channelId: string) => void;
@@ -101,6 +114,14 @@ function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) 
   );
   const queue = <QueueList view={view} run={run} />;
   const search = <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />;
+  const history = (
+    <HistoryList
+      guildId={guildId}
+      currentItemId={view.snapshot?.current?.id ?? null}
+      disabled={offline}
+      onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
+    />
+  );
 
   return (
     <Stack spacing={2} sx={{ pb: mobile ? 8 : 0 }}>
@@ -134,6 +155,7 @@ function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) 
           {panel === "player" && nowPlaying}
           {panel === "queue" && queue}
           {panel === "search" && search}
+          {panel === "history" && history}
           <Paper sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 2 }} elevation={3}>
             <BottomNavigation
               value={panel}
@@ -143,6 +165,7 @@ function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) 
               <BottomNavigationAction value="player" label="Player" icon={<PlayCircleIcon />} />
               <BottomNavigationAction value="queue" label="Queue" icon={<QueueMusicIcon />} />
               <BottomNavigationAction value="search" label="Search" icon={<SearchIcon />} />
+              <BottomNavigationAction value="history" label="History" icon={<HistoryIcon />} />
             </BottomNavigation>
           </Paper>
         </>
@@ -150,15 +173,12 @@ function Player({ guildId, initial }: { guildId: string; initial: PlayerView }) 
         <Grid container spacing={3}>
           <Grid size={{ md: 5 }}>{nowPlaying}</Grid>
           <Grid size={{ md: 7 }}>
-            <Tabs
-              value={tab}
-              onChange={(_, value: "queue" | "search") => setTab(value)}
-              sx={{ mb: 2 }}
-            >
+            <Tabs value={tab} onChange={(_, value: SideTab) => setTab(value)} sx={{ mb: 2 }}>
               <Tab value="queue" label="Queue" icon={<LibraryMusicIcon />} iconPosition="start" />
               <Tab value="search" label="Search" icon={<SearchIcon />} iconPosition="start" />
+              <Tab value="history" label="History" icon={<HistoryIcon />} iconPosition="start" />
             </Tabs>
-            <Box>{tab === "queue" ? queue : search}</Box>
+            <Box>{tab === "queue" ? queue : tab === "search" ? search : history}</Box>
           </Grid>
         </Grid>
       )}

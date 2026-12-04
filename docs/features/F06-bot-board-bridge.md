@@ -55,7 +55,7 @@ export const keys = {
 };
 
 // schemas (zod) → types
-Actor          { userId, displayName, avatarUrl? }
+Actor          { userId, displayName, avatarUrl?, origin?: "discord"|"dashboard" } // origin: F11 history `via`
 TrackDto       { source, sourceId, title, artists[], album?, durationMs|null, artworkUrl?, url, isLive }
 QueueItemDto   { id, track: TrackDto, requestedBy: Actor, addedAt }
 PlayerSnapshot {

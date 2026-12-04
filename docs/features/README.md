@@ -28,7 +28,7 @@ The architecture must not block any of these.
 | [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Implemented (live check pending) |
 | [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Implemented (live check pending) |
 | [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Implemented (live check pending) |
-| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Planned                          |
+| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Implemented (live check pending) |
 | [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Planned                          |
 | [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Implemented (live check pending) |
 | [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |

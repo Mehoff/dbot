@@ -18,7 +18,8 @@ import type { ChainResult } from "../streams/StreamResolverChain.ts";
 import type { Track } from "../Track.ts";
 import { buildFfmpegArgs } from "./ffmpegArgs.ts";
 
-export type TrackEndReason = "finished" | "skipped" | "stopped" | "error";
+/** `interrupted`: the bot left voice mid-track (the track goes back to the queue). */
+export type TrackEndReason = "finished" | "skipped" | "stopped" | "interrupted" | "error";
 
 export interface AudioPipelineEvents {
   trackStart: [track: Track];
@@ -130,7 +131,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
   }
 
   /** Ends the current track (if any) with `reason` and kills its processes. */
-  stop(reason: Extract<TrackEndReason, "skipped" | "stopped"> = "stopped"): void {
+  stop(reason: Extract<TrackEndReason, "skipped" | "stopped" | "interrupted"> = "stopped"): void {
     this.generation++;
     this.pending?.abort();
     this.end(reason);

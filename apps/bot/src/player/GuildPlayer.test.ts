@@ -138,6 +138,14 @@ describe("GuildPlayer", () => {
     expect(player.toSnapshot().current?.track.sourceId).toBe("t2");
   });
 
+  test("leaving mid-track ends it as interrupted (F11)", async () => {
+    const { player } = await playing(2);
+    const ended: string[] = [];
+    player.on("trackEnded", (item, reason) => ended.push(`${item.track.sourceId}:${reason}`));
+    await player.leave();
+    expect(ended).toEqual(["t1:interrupted"]);
+  });
+
   test("skip on the last track stops playback", async () => {
     const { player } = await playing(1);
     const last = await player.skip();
@@ -439,6 +447,22 @@ describe("GuildPlayer.restore", () => {
     await player.resume();
     audio.start();
     expect(audio.started).toEqual([{ sourceId: "t1", startAtMs: 90_000 }]);
+  });
+
+  test("only the restored track's first start is flagged as restored (F11)", async () => {
+    const snapshot = await saved();
+    const { player, audio } = createPlayer();
+    const starts: string[] = [];
+    player.on("trackStarted", (item, { restored }) =>
+      starts.push(`${item.track.sourceId}:${restored}`),
+    );
+    await player.restore(snapshot);
+    await player.join(CHANNEL_ID);
+    await player.resume();
+    audio.start();
+    await player.skip();
+    audio.start();
+    expect(starts).toEqual(["t1:true", "t2:false"]);
   });
 
   test("starts a live track from the live edge", async () => {

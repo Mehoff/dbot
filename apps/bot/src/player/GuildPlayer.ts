@@ -66,7 +66,8 @@ export interface StopResult {
 export interface GuildPlayerEvents {
   /** One per burst of mutations (coalesced to a microtask). Persistence, bridge and panel subscribe. */
   stateChanged: [snapshot: PlayerSnapshot];
-  trackStarted: [item: QueueItem];
+  /** `restored`: the track that was playing when the bot restarted, now resumed (F05; F11 history `via`). */
+  trackStarted: [item: QueueItem, info: { restored: boolean }];
   trackEnded: [item: QueueItem, reason: TrackEndReason];
   trackFailed: [item: QueueItem, error: PlayerError];
   /** Left voice (the queue is kept). */
@@ -105,6 +106,8 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   private lastError: PlayerSnapshot["lastError"] = null;
   private textChannelId: string | null = null;
   private version = 0;
+  /** Set by restore(): the first start of this item is the restored playback. */
+  private restoredItemId: string | null = null;
   private consecutiveErrors = 0;
   /** Where the track interrupted by leave() continues once it comes up again. */
   private resumePoint: { itemId: string; positionMs: number } | null = null;
@@ -329,6 +332,8 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       const { current } = snapshot;
       this.queue.enqueue(current ? [current, ...snapshot.queue] : snapshot.queue);
       // Playing at the restart: the current track resumes. Idle with a kept queue: its head does.
+      // Only a track that was actually playing counts as "restored" when it starts again.
+      this.restoredItemId = current?.id ?? null;
       const head = current ?? snapshot.queue[0];
       const resumeAtMs = current ? snapshot.positionMs : snapshot.resumeAtMs;
       this.resumePoint =
@@ -438,9 +443,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   }
 
   /** Stops the current track and goes back to `connected`. The queue is left as it is. */
-  private halt(): void {
+  private halt(reason: "stopped" | "interrupted" = "stopped"): void {
     this.playToken++;
-    this.audio.stop("stopped");
+    this.audio.stop(reason);
     this.current = null;
     this._status = "connected";
     this._pausedReason = null;
@@ -455,7 +460,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       if (!current.track.isLive) {
         this.resumePoint = { itemId: current.id, positionMs: Math.round(this.audio.positionMs) };
       }
-      this.halt();
+      this.halt("interrupted");
       this.queue.enqueue([current], "next");
     }
     this.voice.leave();
@@ -473,7 +478,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.lastError = null;
     if (this._status === "paused") this.audio.pause();
     this.logger.info({ track: formatTrack(current.track) }, "Track started");
-    this.emit("trackStarted", current);
+    const restored = current.id === this.restoredItemId;
+    this.restoredItemId = null;
+    this.emit("trackStarted", current, { restored });
     this.changed();
   }
 

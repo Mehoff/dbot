@@ -41,13 +41,19 @@ function createAuth() {
         // Better Auth always asks for identify + email.
         scope: ["guilds"],
         mapProfileToUser: (profile) => ({ discordId: profile.id }),
+        // Re-applies the profile on every login: keeps name/avatar fresh and fills a missing discordId.
+        overrideUserInfoOnSignIn: true,
       },
     },
     user: {
       additionalFields: {
-        discordId: { type: "string", required: false, input: false },
+        // Not `input: false`: Better Auth drops such fields from `mapProfileToUser` too.
+        discordId: { type: "string", required: false },
       },
     },
+    // The only client path that writes user fields; the board never uses it, and discordId must
+    // only ever come from the Discord profile.
+    disabledPaths: ["/update-user"],
     session: {
       // Sessions live in Postgres (they survive a Redis flush); Redis caches them.
       storeSessionInDatabase: true,

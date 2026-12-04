@@ -27,8 +27,10 @@ export type BridgeController = Pick<
 /** Runs one command. The `ok` value is the reply's `data` (`BRIDGE_RESULT_SCHEMAS`). */
 export async function dispatchCommand(
   controller: BridgeController,
-  { actor, guildId, action }: BridgeCommand,
+  { actor: sent, guildId, action }: BridgeCommand,
 ): Promise<Result<unknown, PlayerError>> {
+  // Whatever the sender claims, a bridge command comes from the dashboard.
+  const actor = { ...sent, origin: "dashboard" as const };
   switch (action.type) {
     case "play": {
       const result = await controller.play(actor, guildId, action.input, {

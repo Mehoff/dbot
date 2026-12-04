@@ -6,5 +6,5 @@ export function actorOf(interaction: Interaction): Actor {
   const { user, member } = interaction;
   const displayName =
     (member && "displayName" in member ? member.displayName : null) ?? user.displayName;
-  return { userId: user.id, displayName, avatarUrl: user.displayAvatarURL() };
+  return { userId: user.id, displayName, avatarUrl: user.displayAvatarURL(), origin: "discord" };
 }

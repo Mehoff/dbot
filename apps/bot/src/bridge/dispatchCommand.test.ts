@@ -5,6 +5,8 @@ import { type BridgeController, dispatchCommand } from "./dispatchCommand.ts";
 
 const GUILD_ID = "876543210987654321";
 const actor = { userId: "123456789012345678", displayName: "Illia" };
+/** dispatchCommand marks every bridge actor as coming from the dashboard (F11 `via`). */
+const fromDashboard = { ...actor, origin: "dashboard" };
 const ITEM_ID = "0192f3a4-5b6c-7d8e-9f01-23456789abcd";
 
 const command = (action: BridgeAction): BridgeCommand => ({
@@ -39,7 +41,7 @@ describe("dispatchCommand", () => {
     test(`routes ${action.type} to PlayerController.${method}`, async () => {
       const controller = new FakeController();
       await dispatchCommand(controller, command(action));
-      expect(controller.calls).toEqual([{ method, args: [actor, GUILD_ID, ...args] }]);
+      expect(controller.calls).toEqual([{ method, args: [fromDashboard, GUILD_ID, ...args] }]);
     });
   }
 
@@ -50,7 +52,7 @@ describe("dispatchCommand", () => {
       command({ type: "play", input: { query: "rick" }, position: "next", playlist: true }),
     );
     expect(controller.calls[0]?.args).toEqual([
-      actor,
+      fromDashboard,
       GUILD_ID,
       { query: "rick" },
       { voiceChannelId: undefined, position: "next", playlist: "all" },

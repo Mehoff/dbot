@@ -1,6 +1,6 @@
 # F11: Play history
 
-**Status:** Planned · **Apps:** db, bot, board · **Depends on:** F04, F08 (F10 for the UI tab)
+**Status:** Implemented (live check pending) · **Apps:** db, bot, board · **Depends on:** F04, F08 (F10 for the UI tab)
 
 ## Goal
 
@@ -57,9 +57,30 @@ index (guild_id, source, source_id)
 
 ## Implementation steps
 
-1. Schema + migration.
-2. Bot repository + recorder + crash cleanup + wiring.
-3. Board service, server action/route for pages, the History tab UI.
+1. [x] Schema + migration.
+2. [x] Bot repository + recorder + crash cleanup + wiring.
+3. [x] Board service, server action/route for pages, the History tab UI.
+
+## As built
+
+- Migration `0001_play_history`. Extra column `requested_by_avatar_url` (the history list shows avatars), and a partial
+  index on open rows for the boot cleanup. `HISTORY_VIA` / `HISTORY_END_REASONS` are exported by `@hovorylka/db`.
+- `via`: `Actor` gained an optional `origin` (`discord` | `dashboard`, F06 contract). `actorOf` sets `discord`, the
+  board's `toActor` sets `dashboard`, and the bot's `dispatchCommand` forces `dashboard` for every bridge command. It
+  is persisted with the queue, so it survives a restart. `restore`: `GuildPlayer.trackStarted` now carries
+  `{ restored }`, true for the first start of the track that was playing when the bot restarted.
+- `interrupted` is a real `TrackEndReason` now: leaving voice mid-track ends it as `interrupted` (it goes back to
+  the queue), not `stopped`.
+- Bot: `DATABASE_URL` is **optional** (unset → history off, one warning). `PlayHistoryRecorder` retries each write
+  twice (1s, 5s), logs failures at most once a minute plus one "works again" line, and never throws. A row whose
+  insert failed is skipped (its end isn't written). Lifecycle: `database` + `history` start before `players`, so
+  rows a crash left open are closed before anything plays; shutdown lets pending writes finish.
+- Board: `HistoryService.list` (keyset on `(started_at, id)` with an opaque base64url cursor), server action
+  `loadHistory`, `HistoryList` (TanStack `useInfiniteQuery`, IntersectionObserver + "Load more"), embedded as the
+  player's **History** tab and at `/guilds/[guildId]/history`. Re-queue uses the player's add flow (channel picker
+  when idle). The newest page refetches whenever a new track starts.
+- Retention: kept forever (the default), no pruning job.
+- The repository test runs against real Postgres only with `TEST_DATABASE_URL` set (skipped otherwise).
 
 ## Acceptance criteria
 
@@ -77,4 +98,4 @@ Repository against a real Postgres (compose) in an integration test, and the rec
 
 ## Open questions
 
-- Retention: keep forever (default) or prune after N days?
+- ~~Retention~~: kept forever (default) for now; revisit if the table grows large.

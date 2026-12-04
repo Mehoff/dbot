@@ -98,6 +98,7 @@ export class GuildAccessService {
       userId: user.discordId,
       displayName: user.name,
       ...(user.image ? { avatarUrl: user.image } : {}),
+      origin: "dashboard",
     };
   }
 }

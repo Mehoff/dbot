@@ -5,7 +5,9 @@ import { BridgeCommandConsumer } from "./bridge/BridgeCommandConsumer.ts";
 import { GuildDirectoryPublisher } from "./bridge/GuildDirectoryPublisher.ts";
 import { PlayerEventPublisher } from "./bridge/PlayerEventPublisher.ts";
 import type { Config, ResolverName } from "./core/Config.ts";
+import { createDatabase } from "./core/Database.ts";
 import { HovorylkaClient } from "./core/HovorylkaClient.ts";
+import { newId } from "./core/ids.ts";
 import { Lifecycle } from "./core/Lifecycle.ts";
 import type { Logger } from "./core/Logger.ts";
 import { BunProcessRunner } from "./core/ProcessRunner.ts";
@@ -39,6 +41,8 @@ import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts
 import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.ts";
 import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
 import { PlayPrompts } from "./discord/prompts/PlayPrompts.ts";
+import { PlayHistoryRecorder } from "./history/PlayHistoryRecorder.ts";
+import { PlayHistoryRepository } from "./history/PlayHistoryRepository.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
@@ -128,6 +132,20 @@ export function buildApp(config: Config, logger: Logger): App {
   );
   players.on("created", (player) => idle.watch(player));
 
+  // Play history (F11): Postgres, written only here. Off without DATABASE_URL; never blocks playback.
+  const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
+  const history = database
+    ? new PlayHistoryRecorder(
+        new PlayHistoryRepository(database),
+        logger.child({ component: "history" }),
+        {
+          newId,
+        },
+      )
+    : null;
+  if (history) players.on("created", (player) => history.attach(player));
+  else logger.warn("DATABASE_URL is not set: play history is off");
+
   // Persistence (F05): snapshots in Redis, restored on boot.
   const persistenceLogger = logger.child({ component: "persistence" });
   const state = new PlayerStateStore(redis, () => players.list(), persistenceLogger);
@@ -192,7 +210,15 @@ export function buildApp(config: Config, logger: Logger): App {
     .add("binaries", binaries)
     .add("redis", redis)
     .add("redis-stream", redisStream)
-    .add("discord-client", client)
+    .add("discord-client", client);
+  // Before the players: open rows from a crash are closed before anything plays again, and on
+  // shutdown pending history writes finish after the players are gone.
+  if (database && history) {
+    lifecycle
+      .add("database", { stop: async () => database.$client.close() })
+      .add("history", history);
+  }
+  lifecycle
     .add("players", players)
     .add("persistence", state)
     .add("guild-directory", directory)
