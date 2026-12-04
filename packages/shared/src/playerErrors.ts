@@ -7,6 +7,8 @@ export const UNAVAILABLE_REASONS = [
   "live_unsupported",
   /** "Sign in to confirm you're not a bot": needs cookies / a PO token / another IP. */
   "bot_check",
+  /** F13: an age-restricted video still failed with the cookies: they need re-exporting. Set only by yt-dlp. */
+  "cookies_rejected",
   "unknown",
 ] as const;
 export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
@@ -53,5 +55,7 @@ export const PLAYER_ERROR_MESSAGES: Record<PlayerErrorCode, string> = {
   removed: "This track has been removed or is unavailable.",
   live_unsupported: "Live streams aren't supported.",
   bot_check: "YouTube is blocking the bot right now. Try again later.",
+  cookies_rejected:
+    "This video is age-restricted and the bot's YouTube login has expired. Ask the bot owner to refresh the cookies.",
   unknown: "Couldn't play this track.",
 };

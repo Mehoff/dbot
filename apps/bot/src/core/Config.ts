@@ -36,7 +36,7 @@ const EnvSchema = z.object({
   YTDLP_PATH: z.string().min(1).default("yt-dlp"),
   /** "url": yt-dlp prints the stream URL for ffmpeg. "pipe": yt-dlp downloads into ffmpeg's stdin. */
   YTDLP_MODE: z.enum(["url", "pipe"]).default("url"),
-  /** Netscape cookies.txt, for age-restricted videos and bot checks (used by both resolvers). */
+  /** Netscape cookies.txt of a separate, age-verified Google account. yt-dlp only, retried for age-restricted videos (F13). */
   YOUTUBE_COOKIES_PATH: optional(z.string().min(1)),
   YOUTUBE_PO_TOKEN: optional(z.string().min(1)),
   YOUTUBE_VISITOR_DATA: optional(z.string().min(1)),

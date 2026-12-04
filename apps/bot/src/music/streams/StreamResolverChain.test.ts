@@ -3,6 +3,7 @@ import pino from "pino";
 import type { Track } from "../Track.ts";
 import {
   type ResolvedStream,
+  type ResolveHints,
   type StreamResolver,
   StreamUnavailableError,
 } from "./StreamResolver.ts";
@@ -24,6 +25,7 @@ type Behaviour = "ok" | "fail" | "hang" | StreamUnavailableError;
 
 class FakeResolver implements StreamResolver {
   calls = 0;
+  hints: ResolveHints | undefined;
   sawAbort = false;
   constructor(
     readonly name: string,
@@ -33,8 +35,9 @@ class FakeResolver implements StreamResolver {
   supports() {
     return this.supported;
   }
-  resolveStream(_track: Track, signal: AbortSignal): Promise<ResolvedStream> {
+  resolveStream(_track: Track, signal: AbortSignal, hints?: ResolveHints): Promise<ResolvedStream> {
     this.calls++;
+    this.hints = hints;
     const { behaviour } = this;
     if (behaviour === "ok") return Promise.resolve({ kind: "url", url: `https://${this.name}` });
     if (behaviour === "hang") {
@@ -52,6 +55,15 @@ class FakeResolver implements StreamResolver {
 const never = new AbortController().signal;
 
 describe("StreamResolverChain", () => {
+  test("tells each resolver why the earlier ones failed, in order", async () => {
+    const a = new FakeResolver("a", new StreamUnavailableError("age_restricted", "age"));
+    const b = new FakeResolver("b", "fail");
+    const c = new FakeResolver("c", "ok");
+    await new StreamResolverChain([a, b, c], logger).resolveStream(track, never);
+    expect(a.hints).toEqual({ priorReasons: [] });
+    expect(c.hints).toEqual({ priorReasons: ["age_restricted", "unknown"] });
+  });
+
   test("uses the first resolver that succeeds", async () => {
     const a = new FakeResolver("a", "ok");
     const b = new FakeResolver("b", "ok");

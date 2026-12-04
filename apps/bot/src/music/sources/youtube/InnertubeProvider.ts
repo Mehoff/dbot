@@ -1,11 +1,8 @@
-import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { Innertube, Log, Platform, UniversalCache } from "youtubei.js";
 import type { Logger } from "../../../core/Logger.ts";
-import { cookieHeaderFromNetscape } from "./cookies.ts";
 
 export interface InnertubeOptions {
-  cookiesPath?: string | undefined;
   poToken?: string | undefined;
   visitorData?: string | undefined;
 }
@@ -57,21 +54,16 @@ export class InnertubeProvider {
   }
 
   private async create(): Promise<Innertube> {
-    const cookie = this.options.cookiesPath
-      ? cookieHeaderFromNetscape(await readFile(this.options.cookiesPath, "utf8"))
-      : undefined;
     const started = performance.now();
     const innertube = await Innertube.create({
       cache: new UniversalCache(false),
       retrieve_player: true,
-      ...(cookie ? { cookie } : {}),
       ...(this.options.poToken ? { po_token: this.options.poToken } : {}),
       ...(this.options.visitorData ? { visitor_data: this.options.visitorData } : {}),
     });
     this.logger.info(
       {
         playerId: innertube.session.player?.player_id,
-        cookies: Boolean(cookie),
         poToken: Boolean(this.options.poToken),
         ms: Math.round(performance.now() - started),
       },

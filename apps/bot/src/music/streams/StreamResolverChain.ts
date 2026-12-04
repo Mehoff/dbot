@@ -3,6 +3,7 @@ import type { Track } from "../Track.ts";
 import {
   mostSpecific,
   type ResolvedStream,
+  type ResolveHints,
   type StreamResolver,
   StreamUnavailableError,
   toStreamUnavailable,
@@ -63,7 +64,8 @@ export class StreamResolverChain {
 
       const started = this.now();
       try {
-        const stream = await this.attempt(resolver, track, signal);
+        const hints = { priorReasons: errors.map((error) => error.reason) };
+        const stream = await this.attempt(resolver, track, signal, hints);
         log.info({ resolver: resolver.name, ms: this.now() - started }, "Stream resolved");
         return { stream, resolver: resolver.name };
       } catch (error) {
@@ -80,7 +82,12 @@ export class StreamResolverChain {
     throw mostSpecific(errors);
   }
 
-  private attempt(resolver: StreamResolver, track: Track, signal: AbortSignal) {
+  private attempt(
+    resolver: StreamResolver,
+    track: Track,
+    signal: AbortSignal,
+    hints: ResolveHints,
+  ) {
     const controller = new AbortController();
     const onAbort = () => controller.abort(signal.reason);
     signal.addEventListener("abort", onAbort, { once: true });
@@ -94,7 +101,7 @@ export class StreamResolverChain {
         reject(new StreamUnavailableError("unknown", `${resolver.name} timed out`));
       }, this.timeoutMs);
     });
-    const result = resolver.resolveStream(track, controller.signal).then((stream) => {
+    const result = resolver.resolveStream(track, controller.signal, hints).then((stream) => {
       // Lost the race: don't leak the process behind a late pipe stream.
       if ((timedOut || signal.aborted) && stream.kind === "pipe") stream.dispose();
       return stream;

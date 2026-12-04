@@ -95,6 +95,10 @@ src/
 - Stream clients are tried in `YOUTUBEI_CLIENTS` order. Only `VISIONOS` serves whole files without a PO token (2026-10).
   If playback breaks, try other clients or set `YOUTUBE_PO_TOKEN`, then fall back to `DISABLE_RESOLVERS=youtubei`.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
+- Cookies (F13, `YOUTUBE_COOKIES_PATH`) go to **yt-dlp only**, and only to retry an `age_restricted` failure (or when
+  youtubei.js already said so, or the video is in the 1h age memo). youtubei.js is always anonymous. A cookie retry that
+  still fails is `cookies_rejected` (re-export them: runbook in `README.md`). Cookie runs hold a `Mutex` (url mode) or use a
+  temp copy (pipe mode) because yt-dlp writes the jar back to the file.
 
 ## Architecture (OOP)
 
@@ -143,7 +147,7 @@ Rules:
 ## Env
 
 See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (optional),
-`REDIS_URL`, `DATABASE_URL`, `YOUTUBE_COOKIES_PATH`/PO token settings (optional, F03),
+`REDIS_URL`, `DATABASE_URL`, `YOUTUBE_COOKIES_PATH` (optional, F13: yt-dlp, age-restricted only), PO token settings (optional, F03),
 `IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`. `BOARD_URL` (optional, F07: the panel's "Open dashboard" button).
 As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
 `YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`,
