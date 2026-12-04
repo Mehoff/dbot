@@ -1,6 +1,6 @@
 # F06: Bot ↔ board bridge (Redis contract)
 
-**Status:** Implemented (shared + bot + CLI), live check pending. The board's `BridgeClient` moved to F08 ·
+**Status:** Implemented (shared + bot + CLI + board `BridgeClient` in F08), live check pending ·
 **Apps:** shared, bot (board in F08) · **Depends on:** F04
 
 ## Goal
@@ -50,7 +50,8 @@ export const keys = {
   commands:      () => `hovorylka:commands`,                        // STREAM
   replies:       (instanceId: string) => `hovorylka:replies:${instanceId}`, // PUBSUB per board instance
   searchCache:   (hash: string) => `hovorylka:cache:search:${hash}`,
-  userGuilds:    (userId: string) => `hovorylka:cache:user-guilds:${userId}`, // F08
+  userGuilds:    (userId: string) => `hovorylka:cache:user-guilds:${userId}`, // F08: STRING json UserGuild[], TTL 120s (board)
+  auth:          (key: string) => `hovorylka:auth:${key}`,                 // F08: Better Auth secondaryStorage (board)
 };
 
 // schemas (zod) → types
@@ -145,7 +146,7 @@ As built: `keys.ts`, `guild.ts` (`GuildMeta`, `BotHeartbeat`), `events.ts` (`Pla
 Schema tests (valid/invalid samples), consumer mapping tests with a fake `PlayerController`, and
 `BridgeClient` timeout/correlation tests with an in-memory fake Redis (or a real Redis in CI via compose).
 As built: `bridge/*.test.ts` use `__fixtures__/FakeRedis.ts` and `FakeController.ts`. The publisher test drives a
-real `GuildPlayer` over the player fakes. `BridgeClient` tests come with F08.
+real `GuildPlayer` over the player fakes. `BridgeClient` tests (correlation, timeout, ref-counted subscribe) live in `apps/board/src/server/bridge/`.
 
 ## Risks & gotchas
 

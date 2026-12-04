@@ -23,6 +23,10 @@ export const keys = {
   commands: () => `${PREFIX}:commands`,
   /** PUBSUB channel of `BridgeReply`s for one board instance (or CLI run). */
   replies: (instanceId: string) => `${PREFIX}:replies:${instanceId}`,
+  /** STRING, JSON `UserGuild[]`: one dashboard user's Discord guilds (`/users/@me/guilds`), TTL 120s (board, F08). */
+  userGuilds: (userId: string) => `${PREFIX}:cache:user-guilds:${userId}`,
+  /** Better Auth `secondaryStorage` entries (sessions, rate limits), board-only (F08). */
+  auth: (key: string) => `${PREFIX}:auth:${key}`,
   /** Cached search results for one (source, query, limit). `hash` is computed by the caller. */
   searchCache: (hash: string) => `${PREFIX}:cache:search:${hash}`,
 } as const;

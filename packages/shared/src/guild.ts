@@ -37,3 +37,16 @@ export const BotHeartbeatSchema = z.object({
   version: z.string(),
 });
 export type BotHeartbeat = z.infer<typeof BotHeartbeatSchema>;
+
+/**
+ * One of a dashboard user's Discord guilds, from `GET /users/@me/guilds` (board-only, F08: cached at
+ * `keys.userGuilds`). `permissions` is Discord's bitfield as a decimal string.
+ */
+export const UserGuildSchema = z.object({
+  id: SnowflakeSchema,
+  name: z.string(),
+  icon: z.string().nullable(),
+  owner: z.boolean(),
+  permissions: z.string().regex(/^\d+$/),
+});
+export type UserGuild = z.infer<typeof UserGuildSchema>;

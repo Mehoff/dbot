@@ -31,6 +31,8 @@ describe("keys", () => {
       keys.commands(),
       keys.replies(GUILD_ID),
       keys.searchCache(GUILD_ID),
+      keys.userGuilds(GUILD_ID),
+      keys.auth(GUILD_ID),
     ];
     expect(new Set(all).size).toBe(all.length);
   });

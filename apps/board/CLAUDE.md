@@ -10,6 +10,18 @@ Everything you can do from Discord, you can also do here.
 Read the workspace root `CLAUDE.md` and `docs/features/README.md` first. The specs that
 mainly concern this app are F06 and F08–F11.
 
+## Current state
+
+F08 is done: Discord login (Better Auth, `server/auth/`), the `/guilds` list (minimal until F09), `GuildAccessService`
+(the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
+Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess`),
+`requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
+- Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
+- Classes in `server/` take their I/O as small interfaces (`BridgeRedis`, `JsonCache`, `DiscordTokens`, ...) and are
+  tested with in-memory fakes. Only the wiring files (`redis.ts`, `db.ts`, `auth/auth.ts`, `services.ts`) import
+  `server-only`, because `bun test` can't load it.
+- The client only ever gets the user's name and avatar (`PublicUser`), never ids or tokens.
+
 ## Stack
 
 - Next.js 16.4 (App Router, React Server Components, TypeScript strict). Runs on the
@@ -46,6 +58,8 @@ src/
 │  ├─ api/auth/[...all]/route.ts      # Better Auth handler
 │  └─ api/guilds/[guildId]/events/route.ts  # SSE stream
 ├─ server/      # server-only: auth, redis, bridge client, GuildAccessService, discord oauth cache
+├─ proxy.ts     # optimistic cookie check for /guilds/** (Next 16 renamed middleware → proxy)
+├─ instrumentation.ts  # env() at boot (fail fast)
 ├─ features/    # player/, queue/, search/, guilds/, history/: client components + hooks
 └─ theme/       # MUI theme
 ```

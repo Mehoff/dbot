@@ -1,6 +1,6 @@
 # F08: Discord login & guild access
 
-**Status:** Planned · **Apps:** board, db, shared · **Depends on:** F01, F06 (contract + bot side)
+**Status:** Implemented (live check pending) · **Apps:** board, db, shared · **Depends on:** F01, F06 (contract + bot side)
 
 ## Goal
 
@@ -47,15 +47,33 @@ Drizzle adapter, then commit the schema + a drizzle-kit migration. `account` sto
 
 ## Implementation steps
 
-0. Board side of the bridge, moved here from F06 (it had no caller before this feature): `env.ts` (zod),
+0. [x] Board side of the bridge, moved here from F06 (it had no caller before this feature): `env.ts` (zod),
    `server/redis.ts` (node-redis `redis`, approved 2026-10-27: main + subscriber clients cached on `globalThis`), and
    `BridgeClient` as described in [F06 §Board side](F06-bot-board-bridge.md#board-side-appsboardsrcserverbridge),
    with timeout/correlation tests against an in-memory fake. Add `keys.userGuilds(userId)` to `@hovorylka/shared`.
-1. Discord application: add the OAuth2 redirect `http://localhost:3000/api/auth/callback/discord` (and prod later). Same app as the bot, so `DISCORD_CLIENT_ID` is shared and the client secret is board-only.
-2. Install Better Auth, generate the schema into `packages/db`, migrate.
-3. `auth.ts`, the route handler, auth client, `requireSession()`, the proxy/middleware redirect.
-4. `DiscordUserGuildsService`, `GuildAccessService` + tests.
-5. Minimal landing page with a "Login with Discord" button (MUI) and a user menu (avatar, logout). Full UI comes in F09.
+1. [ ] (owner) Discord application: add the OAuth2 redirect `http://localhost:3000/api/auth/callback/discord` (and prod later). Same app as the bot, so `DISCORD_CLIENT_ID` is shared and the client secret is board-only.
+2. [x] Install Better Auth, generate the schema into `packages/db`, migrate.
+3. [x] `auth.ts`, the route handler, auth client, `requireSession()`, the proxy/middleware redirect.
+4. [x] `DiscordUserGuildsService`, `GuildAccessService` + tests.
+5. [x] Minimal landing page with a "Login with Discord" button (MUI) and a user menu (avatar, logout). Full UI comes in F09.
+
+## As built
+
+- Decided with the owner (2026-12-04): request `email` and store it (Better Auth needs one; it is never shown). No
+  `ALLOWED_GUILD_IDS` allow-list for now.
+- Better Auth 1.7. The schema in `packages/db/src/schema/auth.ts` is hand-written to Better Auth's core tables (camelCase
+  fields, snake_case columns), plus `user.discord_id` (an `additionalFields` entry filled by `mapProfileToUser`), so the
+  session carries the Discord id the bridge `Actor` needs without a join. Migration `0000_better_auth`.
+- Sessions: `storeSessionInDatabase: true` + Redis `secondaryStorage` (under `keys.auth(...)`) + 5 min cookie cache.
+  A new session clears the user's guild cache (`databaseHooks.session.create.after`), so login always refetches.
+- In 1.7 `auth.api.getAccessToken` takes the Better Auth **account row id** (`{ accountId, userId }`), so `discordTokens`
+  looks it up first. Any failure there (revoked grant, failed refresh) is `AuthExpiredError` → `/?reauth=1`.
+- `/users/@me/guilds`: pages of 200 via `after`, 429 waits `retry_after` (up to 3 times, at most 10s each), one in-flight
+  call per user. `GuildAccessService.listAccessibleGuilds` sorts by name and prefers the bot's `guildMeta` name/icon.
+- `env()` is lazy (so `next build` needs no secrets) and `instrumentation.ts` calls it at boot to fail fast.
+  `server/services.ts` is the board's composition root (one `BridgeClient`, `DiscordUserGuildsService`, `GuildAccessService`
+  per process, kept on `globalThis` for dev HMR).
+- No guild route exists yet, so the 403 criterion is checked by `assertCanControl` tests; F10's routes call it first.
 
 ## Acceptance criteria
 

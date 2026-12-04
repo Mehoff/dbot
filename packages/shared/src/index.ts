@@ -19,6 +19,7 @@ export {
   BridgeReplySchema,
   type BridgeResults,
   COMMAND_STREAM_FIELD,
+  COMMAND_STREAM_MAX_LEN,
   COMMAND_TTL_MS,
   ENQUEUE_POSITIONS,
   MAX_SEARCH_LIMIT,
@@ -37,6 +38,8 @@ export {
   BotHeartbeatSchema,
   type GuildMeta,
   GuildMetaSchema,
+  type UserGuild,
+  UserGuildSchema,
   type VoiceChannelDto,
   VoiceChannelDtoSchema,
 } from "./guild.ts";

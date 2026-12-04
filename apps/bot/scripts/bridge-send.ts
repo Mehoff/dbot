@@ -19,6 +19,7 @@ import {
   type BridgeCommand,
   BridgeReplySchema,
   COMMAND_STREAM_FIELD,
+  COMMAND_STREAM_MAX_LEN,
   COMMAND_TTL_MS,
   keys,
   PlayerEventSchema,
@@ -28,7 +29,6 @@ import { RedisConnection } from "../src/core/RedisConnection.ts";
 
 const REPLY_TIMEOUT_MS = 10_000;
 /** Same cap the board's producer uses. */
-const STREAM_MAX_LEN = 10_000;
 /** Not a real user: `play` then needs `--channel`. */
 const CLI_USER_ID = "100000000000000000";
 
@@ -94,7 +94,7 @@ if (name === "watch") {
   await main.xadd(
     keys.commands(),
     { [COMMAND_STREAM_FIELD]: JSON.stringify(command) },
-    STREAM_MAX_LEN,
+    COMMAND_STREAM_MAX_LEN,
   );
 }
 

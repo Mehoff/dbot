@@ -1,2 +1,2 @@
-// Drizzle table definitions. Tables are added by F08 (Better Auth) and F11 (play history).
-export {};
+// Drizzle table definitions. F08: Better Auth. F11 adds play history.
+export { account, session, user, verification } from "./auth.ts";

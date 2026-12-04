@@ -16,6 +16,9 @@ export const COMMAND_TTL_MS = 10_000;
 /** The one field of a command stream entry: the JSON `BridgeCommand`. */
 export const COMMAND_STREAM_FIELD = "command";
 
+/** Approximate MAXLEN for XADD to `keys.commands()`: old entries are trimmed, never pending ones in practice. */
+export const COMMAND_STREAM_MAX_LEN = 10_000;
+
 export const MAX_SEARCH_LIMIT = 25;
 
 export const ENQUEUE_POSITIONS = ["end", "next"] as const;
