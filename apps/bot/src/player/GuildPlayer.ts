@@ -40,6 +40,10 @@ export type PlayerAudio = Pick<
 
 export type LeaveReason = "user" | "idle" | "alone" | "disconnected";
 
+export const QUEUE_MODES = ["resume", "replace", "add"] as const;
+/** What `/play` does with a queue kept from before (F15). */
+export type QueueMode = (typeof QUEUE_MODES)[number];
+
 export interface EnqueueResult {
   added: QueueItem[];
   /** Not necessarily one of `added`: a queue kept by leave() plays first. */
@@ -62,7 +66,8 @@ export interface StopResult {
 export interface GuildPlayerEvents {
   /** One per burst of mutations (coalesced to a microtask). Persistence, bridge and panel subscribe. */
   stateChanged: [snapshot: PlayerSnapshot];
-  trackStarted: [item: QueueItem];
+  /** `restored`: the track that was playing when the bot restarted, now resumed (F05; F11 history `via`). */
+  trackStarted: [item: QueueItem, info: { restored: boolean }];
   trackEnded: [item: QueueItem, reason: TrackEndReason];
   trackFailed: [item: QueueItem, error: PlayerError];
   /** Left voice (the queue is kept). */
@@ -101,6 +106,8 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   private lastError: PlayerSnapshot["lastError"] = null;
   private textChannelId: string | null = null;
   private version = 0;
+  /** Set by restore(): the first start of this item is the restored playback. */
+  private restoredItemId: string | null = null;
   private consecutiveErrors = 0;
   /** Where the track interrupted by leave() continues once it comes up again. */
   private resumePoint: { itemId: string; positionMs: number } | null = null;
@@ -167,13 +174,24 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     });
   }
 
+  /**
+   * `mode` (F15) says what happens to a queue kept from before: `resume` plays it first (the
+   * default), `replace` drops it and plays the new tracks now (even over a playing track), and
+   * `add` only appends, never starts, and works without a voice connection.
+   */
   enqueue(
     tracks: readonly Track[],
     actor: Actor,
-    options: { position?: EnqueuePosition; textChannelId?: string } = {},
+    options: { position?: EnqueuePosition; textChannelId?: string; mode?: QueueMode } = {},
   ): Promise<Result<EnqueueResult, PlayerError>> {
     return this.exclusive(() => {
-      if (this._status === "idle") return err(playerError("not_connected"));
+      const mode = options.mode ?? "resume";
+      if (this._status === "idle" && mode !== "add") return err(playerError("not_connected"));
+      if (mode === "replace") {
+        // In the same operation as the enqueue, so no other edit can land in between.
+        this.queue.clear();
+        this.resumePoint = null;
+      }
       const addedAt = this.now();
       const items = tracks.map((track) => ({
         id: this.newId(),
@@ -186,7 +204,8 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       if (options.textChannelId) this.textChannelId = options.textChannelId;
 
       // What starts isn't necessarily what was just added: a queue kept by leave() goes first.
-      const started = this._status === "connected" ? this.playNext() : null;
+      const starts = mode === "replace" || (mode === "resume" && this._status === "connected");
+      const started = starts ? this.playNext() : null;
       const firstQueued = added.find((item) => item !== started);
       const position = firstQueued ? this.queue.list().indexOf(firstQueued) + 1 : null;
       this.changed();
@@ -301,17 +320,41 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     });
   }
 
-  /** Replays the current track from `positionMs`. Internal: used by restart recovery (F05). */
-  restartAt(positionMs: number): Promise<Result<void, PlayerError>> {
+  /**
+   * Restart recovery (F05): takes over a persisted snapshot. The player stays idle and, as after
+   * leave(), the current track goes back to the front of the queue and resumes at its saved
+   * position once the queue starts (join + resume). Returns false, changing nothing, when the
+   * player is already in use (someone ran `/play` while the bot was still restoring).
+   */
+  restore(snapshot: PlayerSnapshot): Promise<boolean> {
     return this.exclusive(() => {
-      if (!this.current) return err(playerError("nothing_playing"));
-      this.playItem(this.current, positionMs);
-      return ok();
+      if (this._status !== "idle" || this.queue.size > 0) return false;
+      const { current } = snapshot;
+      this.queue.enqueue(current ? [current, ...snapshot.queue] : snapshot.queue);
+      // Playing at the restart: the current track resumes. Idle with a kept queue: its head does.
+      // Only a track that was actually playing counts as "restored" when it starts again.
+      this.restoredItemId = current?.id ?? null;
+      const head = current ?? snapshot.queue[0];
+      const resumeAtMs = current ? snapshot.positionMs : snapshot.resumeAtMs;
+      this.resumePoint =
+        head && !head.track.isLive && resumeAtMs
+          ? { itemId: head.id, positionMs: resumeAtMs }
+          : null;
+      this.loop = snapshot.loop;
+      this.volume = snapshot.volume;
+      this.audio.setVolume(this.volume);
+      this.textChannelId = snapshot.textChannelId;
+      this.lastError = snapshot.lastError;
+      // Carry on counting, or the dashboard would drop the new snapshots as stale.
+      this.version = Math.max(this.version, snapshot.version);
+      this.changed();
+      return true;
     });
   }
 
   toSnapshot(): PlayerSnapshot {
     const now = this.now();
+    const queue = this.queue.list();
     return {
       v: BRIDGE_PROTOCOL_VERSION,
       guildId: this.guildId,
@@ -323,7 +366,11 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       current: this.current,
       positionMs: this.current ? Math.round(this.audio.positionMs) : 0,
       positionUpdatedAt: now,
-      queue: this.queue.list(),
+      queue,
+      resumeAtMs:
+        this.resumePoint && queue[0]?.id === this.resumePoint.itemId
+          ? this.resumePoint.positionMs
+          : null,
       loop: this.loop,
       volume: this.volume,
       pausedReason: this._pausedReason,
@@ -396,9 +443,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   }
 
   /** Stops the current track and goes back to `connected`. The queue is left as it is. */
-  private halt(): void {
+  private halt(reason: "stopped" | "interrupted" = "stopped"): void {
     this.playToken++;
-    this.audio.stop("stopped");
+    this.audio.stop(reason);
     this.current = null;
     this._status = "connected";
     this._pausedReason = null;
@@ -413,7 +460,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       if (!current.track.isLive) {
         this.resumePoint = { itemId: current.id, positionMs: Math.round(this.audio.positionMs) };
       }
-      this.halt();
+      this.halt("interrupted");
       this.queue.enqueue([current], "next");
     }
     this.voice.leave();
@@ -431,7 +478,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.lastError = null;
     if (this._status === "paused") this.audio.pause();
     this.logger.info({ track: formatTrack(current.track) }, "Track started");
-    this.emit("trackStarted", current);
+    const restored = current.id === this.restoredItemId;
+    this.restoredItemId = null;
+    this.emit("trackStarted", current, { restored });
     this.changed();
   }
 
@@ -501,6 +550,7 @@ export function idleSnapshot(guildId: string, volume: number, now: number): Play
     positionMs: 0,
     positionUpdatedAt: now,
     queue: [],
+    resumeAtMs: null,
     loop: "off",
     volume,
     pausedReason: null,

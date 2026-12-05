@@ -40,7 +40,7 @@ describe("SearchCache", () => {
     expect(await cache.getOrLoad("youtube", "  rick   astley ", 5, load)).toEqual([track]);
     expect(loads).toBe(1);
     expect(store.ttl).toBe(600);
-    expect([...store.data.keys()][0]).toStartWith("hovorylka:search:");
+    expect([...store.data.keys()][0]).toStartWith("hovorylka:cache:search:");
   });
 
   test("different limits are cached separately", () => {

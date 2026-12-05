@@ -10,6 +10,22 @@ Everything you can do from Discord, you can also do here.
 Read the workspace root `CLAUDE.md` and `docs/features/README.md` first. The specs that
 mainly concern this app are F06 and F08–F11.
 
+## Current state
+
+F08–F11 are done. F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
+`loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
+server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
+pure `playerState` helpers). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
+every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
+(the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
+Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history`),
+`requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
+- Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
+- Classes in `server/` take their I/O as small interfaces (`BridgeRedis`, `JsonCache`, `DiscordTokens`, ...) and are
+  tested with in-memory fakes. Only the wiring files (`redis.ts`, `db.ts`, `auth/auth.ts`, `services.ts`) import
+  `server-only`, because `bun test` can't load it.
+- The client only ever gets the user's name and avatar (`PublicUser`), never ids or tokens.
+
 ## Stack
 
 - Next.js 16.4 (App Router, React Server Components, TypeScript strict). Runs on the
@@ -21,7 +37,7 @@ mainly concern this app are F06 and F08–F11.
 - TanStack Query for client cache. Server-rendered initial data is hydrated into it, then SSE patches it
 - zod for every input (server actions, route handlers, SSE payloads via `@hovorylka/shared`)
 - Better Auth with the Discord social provider, Drizzle adapter, Postgres (`@hovorylka/db`)
-- Redis client: `redis` (node-redis), added in F06, for snapshots, pub/sub (SSE fan-out) and caches.
+- Redis client: `redis` (node-redis), added in F08 (with the F06 `BridgeClient`), for snapshots, pub/sub (SSE fan-out) and caches.
   Never `Bun.redis` here, because the board runs on Node
 
 ## Boundaries
@@ -46,6 +62,8 @@ src/
 │  ├─ api/auth/[...all]/route.ts      # Better Auth handler
 │  └─ api/guilds/[guildId]/events/route.ts  # SSE stream
 ├─ server/      # server-only: auth, redis, bridge client, GuildAccessService, discord oauth cache
+├─ proxy.ts     # optimistic cookie check for /guilds/** (Next 16 renamed middleware → proxy)
+├─ instrumentation.ts  # env() at boot (fail fast)
 ├─ features/    # player/, queue/, search/, guilds/, history/: client components + hooks
 └─ theme/       # MUI theme
 ```
@@ -59,4 +77,4 @@ src/
 ## Env
 
 `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-`DATABASE_URL`, `REDIS_URL`, `NEXT_PUBLIC_BOT_INVITE_URL` (optional).
+`DATABASE_URL`, `REDIS_URL`. The bot invite URL (F09) is built from `DISCORD_CLIENT_ID`.

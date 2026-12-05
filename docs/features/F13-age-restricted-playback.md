@@ -1,6 +1,6 @@
 # F13: Age-restricted playback via cookies
 
-**Status:** Planned · **Apps:** bot (+ one message in shared) · **Depends on:** F03, F04 (user-facing error messages map)
+**Status:** Implemented (live check pending) · **Apps:** bot (+ one message in shared) · **Depends on:** F03, F04 (user-facing error messages map)
 
 ## Goal
 
@@ -126,13 +126,13 @@ pipe mode:
 
 ## Implementation steps
 
-1. `ResolveHints` + chain passes `priorReasons` (tests: hints reach the second resolver).
-2. `Mutex` in `core/` + tests.
-3. `YtDlpStreamResolver`: anonymous-first, cookie retry, `ageMemo`, pipe-mode temp copy, `cookies_rejected`.
-4. Remove cookies from `InnertubeProvider`. Delete `cookies.ts` + test.
-5. `cookies_rejected` reason, messages, Config/`.env.example` comments.
-6. Docs: runbook in `apps/bot/README.md`, env notes in `apps/bot/CLAUDE.md`, F12 mount, this spec's status.
-7. Manual check with a real age-restricted video: no cookies, valid cookies, then a deliberately broken
+1. [x] `ResolveHints` + chain passes `priorReasons` (tests: hints reach the second resolver).
+2. [x] `Mutex` in `core/` + tests.
+3. [x] `YtDlpStreamResolver`: anonymous-first, cookie retry, `ageMemo`, pipe-mode temp copy, `cookies_rejected`.
+4. [x] Remove cookies from `InnertubeProvider`. Delete `cookies.ts` + test.
+5. [x] `cookies_rejected` reason, messages, Config/`.env.example` comments.
+6. [x] Docs: runbook in `apps/bot/README.md`, env notes in `apps/bot/CLAUDE.md`, F12 mount, this spec's status.
+7. [ ] Manual check (owner, live) with a real age-restricted video: no cookies, valid cookies, then a deliberately broken
    cookies file.
 
 ## Acceptance criteria

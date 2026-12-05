@@ -1,6 +1,6 @@
 # F09: Dashboard guild overview
 
-**Status:** Planned · **Apps:** board · **Depends on:** F08
+**Status:** Implemented (live check pending) · **Apps:** board · **Depends on:** F08
 
 ## Goal
 
@@ -10,7 +10,10 @@ where the bot is missing.
 
 ## Locked decisions
 
-- MUI (latest) with the App Router integration (`AppRouterCacheProvider`), a dark theme by default plus a light/dark toggle (stored in a cookie to avoid flashes).
+- MUI (latest) with the App Router integration (`AppRouterCacheProvider`), a dark theme by default plus a light/dark toggle.
+  **Changed in implementation:** MUI CSS-variable color schemes + `InitColorSchemeScript` (choice kept in localStorage,
+  applied before paint) instead of a cookie: no flash either, and reading a cookie in the root layout would make every
+  page dynamic under `cacheComponents`.
 - The page is a React Server Component. Data comes from `GuildAccessService` + `BridgeClient.getSnapshot` for each guild (one `MGET`).
 - Status on the cards is refreshed by TanStack Query polling every 10s (the overview doesn't need SSE; the player page does).
 
@@ -28,10 +31,23 @@ where the bot is missing.
 
 ## Implementation steps
 
-1. MUI setup (theme, `ThemeProvider`, `CssBaseline`, `AppRouterCacheProvider`, Roboto/Inter via `next/font`), TanStack `QueryClientProvider`.
-2. App shell layout for `/guilds/**`.
-3. The guild grid page + summary route + cards + invite section.
-4. Loading (`loading.tsx` skeletons) and error (`error.tsx`) boundaries.
+1. [x] MUI setup (theme, `ThemeProvider`, `CssBaseline`, `AppRouterCacheProvider`, Roboto/Inter via `next/font`), TanStack `QueryClientProvider`.
+2. [x] App shell layout for `/guilds/**`.
+3. [x] The guild grid page + summary route + cards + invite section.
+4. [x] Loading (`loading.tsx` skeletons) and error (`error.tsx`) boundaries.
+
+## As built
+
+- `GuildOverviewService.load(user)` (server) builds the `GuildOverview` DTO for both the RSC and `GET /api/guilds/summary`:
+  accessible guilds (with the bot's `GuildMeta`, one MGET) + snapshots (one MGET) + invitable guilds with per-guild
+  invite URLs. `toGuildCard` / `botInviteUrl` in `features/guilds/model.ts` are pure and tested. `connected` (in voice,
+  nothing playing) shows as Idle. Invite permissions = 3165184.
+- The shell (`app/guilds/layout.tsx`) and the page share one `loadOverview()` per request (React `cache`) and one
+  TanStack query (`["guilds","overview"]`, 10s polling), so the banner, switcher and cards agree.
+- "Refresh" calls the summary route with `?refresh=1` (refetches the user's Discord guilds, for "added the bot, now
+  refresh"). A 401 from the route sends the browser to `/` (or `/?reauth=1` when Discord rejected the token).
+- `/guilds/[guildId]` is a placeholder that already runs `assertCanControl` (F10 replaces it).
+- `NEXT_PUBLIC_BOT_INVITE_URL` was dropped: the invite is built from `DISCORD_CLIENT_ID`.
 
 ## Acceptance criteria
 

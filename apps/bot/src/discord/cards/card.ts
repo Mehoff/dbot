@@ -60,7 +60,7 @@ export function errorCard(message: string): Card {
 }
 
 // Mentions render as name pills but never notify: card text includes user input (8-ball questions).
-const NO_PINGS = { parse: [] };
+const NO_PINGS: { parse: [] } = { parse: [] };
 
 export function cardReply(
   card: Card,
@@ -77,5 +77,19 @@ export function cardReply(
 
 /** For a deferred reply: still empty, so it can take the V2 flag. Ephemerality was fixed by the defer. */
 export function cardEdit(card: Card): InteractionEditReplyOptions {
+  return cardMessage(card);
+}
+
+export interface CardMessage {
+  components: ContainerBuilder[];
+  flags: MessageFlags.IsComponentsV2;
+  allowedMentions: { parse: [] };
+}
+
+/**
+ * A plain channel message (the Now Playing panel) or a button's in-place update. A V2 message
+ * can't go back to `content`/`embeds`, so every edit sends the flag and the components again.
+ */
+export function cardMessage(card: Card): CardMessage {
   return { components: [...card], flags: MessageFlags.IsComponentsV2, allowedMentions: NO_PINGS };
 }

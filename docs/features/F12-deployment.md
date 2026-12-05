@@ -57,7 +57,8 @@ persistent data, automatic DB migrations, and a way to update yt-dlp without reb
 
 ## Risks & gotchas
 
-- VPS IPs are more likely to hit YouTube's "confirm you're not a bot". Have the cookies/PO token path (F03) ready before deploying.
+- VPS IPs are more likely to hit YouTube's "confirm you're not a bot". Have the PO token path (F03) ready before deploying.
+  The F13 cookies only ever help age-restricted videos (never `bot_check`): revisit that here if the VPS gets bot-checked a lot.
 - ARM VPS: make sure the yt-dlp binary, ffmpeg and any native opus module match the architecture (`yt-dlp_linux_aarch64`).
 
 ## Open questions

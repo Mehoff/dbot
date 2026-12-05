@@ -1,6 +1,6 @@
 # F10: Dashboard live player & controls
 
-**Status:** Planned · **Apps:** board · **Depends on:** F06, F08, F09
+**Status:** Implemented (live check pending) · **Apps:** board · **Depends on:** F06, F08, F09
 
 ## Goal
 
@@ -42,6 +42,9 @@ notices. All of it is updated live over SSE.
 - `VolumeSlider`: MUI Slider 0–150, local state while dragging, a debounced (150ms) `setVolume` + a final commit on release.
 - `SearchPanel`: debounced (300ms) search input → results list (artwork, title, artists, duration) with actions **Play next** / **Add to queue**,
   plus a "paste a URL" path (no search; sends `play { query: url }`). Results are cached in Query by query string.
+  A pasted link that carries a playlist (`watch?v=X&list=Y`, `playlist?list=Y`) asks "Whole playlist or just this
+  video?" first, like Discord's F14 prompt (owner, 2026-12-04), and sends the answer as `play.playlist` (true / false).
+  Detect the shape on the board with a small URL check mirroring the bot's `youTubeUrlShape`.
 - `QueueList`: virtualized if > 100 items. Drag & drop reorder with `@dnd-kit/sortable` (optimistic move, `queueMove { itemId, toIndex }`, rollback on error),
   remove button per item, shuffle + clear (clear asks for confirmation), total duration, requester avatar per item.
 - `VoiceChannelPicker`: dialog listing `guildMeta.voiceChannels` (name, member count, disabled if `!canJoin`). Used by Play/Add when `status === "idle"` and by "Move to…".
@@ -54,12 +57,34 @@ Mobile: single column with a bottom tab bar. When nothing is playing, show an em
 
 ## Implementation steps
 
-1. The SSE route + `usePlayerStream` + Query hydration. Verify with two browsers that state syncs both ways with Discord.
-2. Server actions with the shared zod schemas, `ActionResult` type, and error mapping.
-3. Now playing card + position ticker + transport + volume.
-4. Search panel + channel picker flow.
-5. Queue list with dnd-kit and optimistic reorder.
-6. Toasts, connection badge, bot-offline state, loading/error boundaries.
+1. [x] The SSE route + `usePlayerStream` + Query hydration. Verify with two browsers that state syncs both ways with Discord.
+2. [x] Server actions with the shared zod schemas, `ActionResult` type, and error mapping.
+3. [x] Now playing card + position ticker + transport + volume.
+4. [x] Search panel + channel picker flow.
+5. [x] Queue list with dnd-kit and optimistic reorder.
+6. [x] Toasts, connection badge, bot-offline state, loading/error boundaries.
+
+## As built
+
+- **SSE** (`/api/guilds/[guildId]/events`, `server/player/playerEventStream.ts`): `hello` (snapshot, meta, botOnline,
+  serverNow) right after subscribing, then `snapshot` / `notice` from Redis, plus `meta` and `status` (bot heartbeat up/down)
+  from a **5s poll** (chosen over a new bot-side meta event: no bot change, and it also covers "bot killed / restarted"
+  without a reload). `: ping` every 25s. With Cache Components there is no `dynamic = "force-dynamic"`: reading the
+  request makes the handler dynamic, and the stream is returned as is.
+- **Freshness:** a snapshot replaces the cached one if its `version` **or** `updatedAt` is higher (an idle, empty guild
+  restarts at version 0 after a bot restart). `hello` always replaces.
+- **Actions:** `controlPlayer(guildId, action)` and `searchTracks(guildId, query)` (`features/player/actions.ts`), both
+  thin over `PlayerCommandService` (zod on every argument, `assertCanControl`, actor from the session, reply mapped to
+  `ActionResult`). Optimistic: pause/resume, volume, reorder, rolled back on failure unless a newer snapshot already landed.
+- **Kept queue:** Play on an idle player with songs left → channel picker → `join` → `resume` (the bot starts the queue
+  once it is in voice). Play/Add from search while idle → picker → `play` with `voiceChannelId` (the bot's default
+  "resume" mode: kept songs first, then the new one).
+- **Links:** `parseYouTubeUrl` / `youTubeUrlShape` moved from the bot into `@hovorylka/shared`, so the board asks
+  "Whole playlist or just this video?" with the very same rules (no mirrored copy).
+- **Queue:** `@dnd-kit/sortable` + `@tanstack/react-virtual` (owner, 2026-12-04) for every length, not just > 100.
+- Mobile: one column with a bottom navigation (Player / Queue / Search). Desktop: two columns, Queue / Search tabs.
+- The 403 criterion: the page shows the error, actions return `forbidden`, the SSE route answers 403 (all via
+  `assertCanControl`, covered by `PlayerCommandService` tests).
 
 ## Acceptance criteria
 

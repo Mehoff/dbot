@@ -22,21 +22,22 @@ The architecture must not block any of these.
 | [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                | F01                 | Done                             |
 | [F03](F03-youtube-music-audio-engine.md)     | YouTube Music audio engine (sources, stream resolution, voice pipeline) | bot                | F02                 | Done                             |
 | [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                | F03                 | Done                             |
-| [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Planned                          |
-| [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board | F04                 | Planned                          |
-| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Planned                          |
-| [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Planned                          |
-| [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Planned                          |
-| [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Planned                          |
-| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Planned                          |
+| [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Implemented (live check pending) |
+| [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board | F04                 | Implemented (live check pending) |
+| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Implemented (live check pending) |
+| [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Implemented (live check pending) |
+| [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Implemented (live check pending) |
+| [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Implemented (live check pending) |
+| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Implemented (live check pending) |
 | [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Planned                          |
-| [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Planned                          |
-| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Planned                          |
-| [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Planned                          |
+| [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Implemented (live check pending) |
+| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |
+| [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Implemented (live check pending) |
 | [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                | F04                 | Implemented (live check pending) |
 
 F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
 first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.
+F06 shipped the shared contract, the bot side and a dev CLI. The board-side `BridgeClient` is built in F08, its first caller.
 F13 is small and independent: do it any time after F04, ideally before F12 (VPS IPs hit age/bot checks more).
 F14 builds on F07's `/play` options: do it right after F07. F15 reuses F14's prompt mechanism: do it right after F14.
 F16 is done ahead of F07: F07, F14 and F15 build their panel, queue view and prompts from its `discord/cards/`.
@@ -71,3 +72,11 @@ Every feature file uses: **Status · Goal · Locked decisions · Scope (in/out) 
 Implementation steps · Acceptance criteria · Testing · Risks & gotchas · Open questions**.
 When implementing, tick off steps, set Status to `Done`, and move answered open questions
 into "Locked decisions".
+
+## Backlog (not scheduled)
+
+- **`ws` 8.22.0 → ≥ 8.23.0 (bot, high).** [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr):
+  memory exhaustion via unbounded automatic pong responses. Comes in through `discord.js` / `@discordjs/voice`. The fix
+  is inside their ranges, so `bun audit fix` only bumps the lockfile. Reported by `bun audit` on 2026-12-04.
+- **`esbuild` (dev only, moderate).** [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99) through
+  `drizzle-kit`. Only affects esbuild's dev server, which drizzle-kit doesn't run: no action unless drizzle-kit updates it.

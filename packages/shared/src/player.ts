@@ -15,7 +15,7 @@ export type PausedReason = (typeof PAUSED_REASONS)[number];
 
 export const MAX_VOLUME = 150;
 
-const EpochMsSchema = z.number().int().nonnegative();
+export const EpochMsSchema = z.number().int().nonnegative();
 
 /** Mirrors the bot's `Track`. Never carries a stream URL. */
 export const TrackDtoSchema = z.object({
@@ -56,6 +56,11 @@ export const PlayerSnapshotSchema = z.object({
   positionMs: z.number().int().nonnegative(),
   positionUpdatedAt: EpochMsSchema,
   queue: z.array(QueueItemDtoSchema),
+  /**
+   * Where the queue head resumes once it plays (it was interrupted by a leave). null: from the start.
+   * Defaults to null so snapshots stored before this field still parse.
+   */
+  resumeAtMs: z.number().int().nonnegative().nullable().default(null),
   loop: z.enum(LOOP_MODES),
   volume: z.number().int().min(0).max(MAX_VOLUME),
   pausedReason: z.enum(PAUSED_REASONS).nullable(),

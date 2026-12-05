@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseYouTubeUrl } from "./youtubeUrl.ts";
+import { parseYouTubeUrl, youTubeUrlShape } from "./youtubeUrl.ts";
 
 const V = "dQw4w9WgXcQ";
 const L = "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI";
@@ -52,5 +52,25 @@ describe("parseYouTubeUrl", () => {
       kind: "track",
       videoId: V,
     });
+  });
+});
+
+describe("youTubeUrlShape", () => {
+  test.each([
+    [`https://music.youtube.com/watch?v=${V}`, "track"],
+    [`https://youtu.be/${V}?si=abc`, "track"],
+    [`https://www.youtube.com/shorts/${V}`, "track"],
+    [`https://music.youtube.com/watch?v=${V}&list=${L}`, "track_in_playlist"],
+    [`https://youtu.be/${V}?list=${L}`, "track_in_playlist"],
+    [`https://www.youtube.com/shorts/${V}?list=${L}`, "track_in_playlist"],
+    [`https://music.youtube.com/playlist?list=${L}`, "playlist"],
+    [`https://www.youtube.com/watch?list=${L}`, "playlist"],
+  ])("%p is a %p", (input, shape) => {
+    expect<string | null>(youTubeUrlShape(input)).toBe(shape);
+  });
+
+  test("free text and other sites aren't YouTube URLs", () => {
+    expect(youTubeUrlShape("rick astley")).toBeNull();
+    expect(youTubeUrlShape("https://example.com/watch?v=dQw4w9WgXcQ")).toBeNull();
   });
 });

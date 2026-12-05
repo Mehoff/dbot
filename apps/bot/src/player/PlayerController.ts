@@ -1,13 +1,21 @@
 import { type Actor, type LoopMode, MAX_VOLUME, type PlayerSnapshot } from "@hovorylka/shared";
-import { type Client, type Guild, PermissionFlagsBits } from "discord.js";
+import type { Client, Guild } from "discord.js";
 import { err, ok, type Result } from "../core/Result.ts";
+import type { PlaylistChoice, UrlShape } from "../music/sources/MusicSource.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
 import type { Track, TrackSource } from "../music/Track.ts";
-import type { EnqueueResult, GuildPlayer, SkipResult, StopResult } from "./GuildPlayer.ts";
+import type {
+  EnqueueResult,
+  GuildPlayer,
+  QueueMode,
+  SkipResult,
+  StopResult,
+} from "./GuildPlayer.ts";
 import type { GuildPlayerManager } from "./GuildPlayerManager.ts";
 import { type PlayerError, playerError } from "./playerError.ts";
 import type { EnqueuePosition } from "./TrackQueue.ts";
+import { canSpeakIn } from "./voicePermissions.ts";
 
 export type PlayInput = { query: string } | { track: { source: TrackSource; sourceId: string } };
 
@@ -17,8 +25,10 @@ export interface PlayOptions {
   /** Set by Discord `/play`, so the Now Playing panel knows where to go. */
   textChannelId?: string;
   position?: EnqueuePosition;
-  /** For a `watch?v=X&list=Y` URL: enqueue the whole list. */
-  playlist?: boolean;
+  /** For a URL that carries a playlist (unset: the video for `watch?v=X&list=Y`, the list for `playlist?list=Y`). */
+  playlist?: PlaylistChoice;
+  /** What happens to a queue kept from before (F15). Unset: `resume`. `add` never joins voice. */
+  queueMode?: QueueMode;
 }
 
 export type PlayerAction =
@@ -62,16 +72,25 @@ export class PlayerController {
     if (!target.ok) return target;
     const { guild, player } = target.value;
 
+    const enqueue = (tracks: readonly Track[]) =>
+      player.enqueue(tracks, actor, {
+        position: options.position,
+        textChannelId: options.textChannelId,
+        mode: options.queueMode,
+      });
+    // Nothing starts, so there's no voice channel to pick or join.
+    if (options.queueMode === "add") {
+      const tracks = await this.resolveTracks(input, options.playlist);
+      return tracks.ok ? enqueue(tracks.value) : tracks;
+    }
+
     const channel = this.pickVoiceChannel(guild, actor, player, options.voiceChannelId);
     if (!channel.ok) return channel;
     const tracks = await this.resolveTracks(input, options.playlist);
     if (!tracks.ok) return tracks;
     const joined = await player.join(channel.value);
     if (!joined.ok) return joined;
-    return player.enqueue(tracks.value, actor, {
-      position: options.position,
-      textChannelId: options.textChannelId,
-    });
+    return enqueue(tracks.value);
   }
 
   pause(actor: Actor, guildId: string): PlayerResult {
@@ -138,6 +157,11 @@ export class PlayerController {
     return ok(await this.sources.search(query, limit));
   }
 
+  /** What a URL query points at, without any I/O (Discord asks about playlists before resolving). */
+  inspectQuery(query: string): UrlShape | null {
+    return this.sources.inspectUrl(query);
+  }
+
   getSnapshot(guildId: string): PlayerSnapshot {
     return this.players.snapshot(guildId);
   }
@@ -178,21 +202,17 @@ export class PlayerController {
     return err(playerError("no_voice_channel"));
   }
 
-  /** Checked up front: without Connect/Speak the join would only fail after a 20s timeout. */
   private checkJoinable(guild: Guild, channelId: string): Result<string, PlayerError> {
     const channel = guild.channels.cache.get(channelId);
     if (!channel?.isVoiceBased()) return err(playerError("voice_channel_invalid"));
-    const me = guild.members.me;
-    const required = [PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
-    if (!me || !channel.permissionsFor(me).has(required)) {
+    if (!canSpeakIn(channel, guild.members.me))
       return err(playerError("missing_voice_permissions"));
-    }
     return ok(channel.id);
   }
 
   private async resolveTracks(
     input: PlayInput,
-    playlist: boolean | undefined,
+    playlist: PlaylistChoice | undefined,
   ): Promise<Result<readonly Track[], PlayerError>> {
     try {
       if ("track" in input) return ok([await this.sources.getTrack(input.track)]);

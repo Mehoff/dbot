@@ -29,12 +29,16 @@ const EnvSchema = z.object({
   DEV_GUILD_ID: optional(SnowflakeSchema),
 
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  /** Postgres for the play history (F11). Unset: history is off (playback never depends on it). */
+  DATABASE_URL: optional(z.url()),
+  /** The dashboard's public base URL, for the panel's "Open dashboard" button (no button when unset). */
+  BOARD_URL: optional(z.url()),
 
   FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
   YTDLP_PATH: z.string().min(1).default("yt-dlp"),
   /** "url": yt-dlp prints the stream URL for ffmpeg. "pipe": yt-dlp downloads into ffmpeg's stdin. */
   YTDLP_MODE: z.enum(["url", "pipe"]).default("url"),
-  /** Netscape cookies.txt, for age-restricted videos and bot checks (used by both resolvers). */
+  /** Netscape cookies.txt of a separate, age-verified Google account. yt-dlp only, retried for age-restricted videos (F13). */
   YOUTUBE_COOKIES_PATH: optional(z.string().min(1)),
   YOUTUBE_PO_TOKEN: optional(z.string().min(1)),
   YOUTUBE_VISITOR_DATA: optional(z.string().min(1)),
@@ -68,6 +72,8 @@ export class Config {
     readonly devGuildId: string | undefined;
   };
   readonly redisUrl: string;
+  readonly databaseUrl: string | undefined;
+  readonly boardUrl: string | undefined;
   readonly audio: {
     readonly ffmpegPath: string;
     readonly ytDlpPath: string;
@@ -97,6 +103,8 @@ export class Config {
       devGuildId: env.DEV_GUILD_ID,
     };
     this.redisUrl = env.REDIS_URL;
+    this.databaseUrl = env.DATABASE_URL;
+    this.boardUrl = env.BOARD_URL;
     this.audio = {
       ffmpegPath: env.FFMPEG_PATH,
       ytDlpPath: env.YTDLP_PATH,

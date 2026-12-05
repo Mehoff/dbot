@@ -17,11 +17,16 @@ export type ResolvedStream =
       dispose(): void;
     };
 
+export interface ResolveHints {
+  /** Reasons from resolvers that already failed for this track in this chain run, in order. */
+  priorReasons: readonly UnavailableReason[];
+}
+
 export interface StreamResolver {
   readonly name: string;
   supports(track: Track): boolean;
   /** Throws `StreamUnavailableError` when the track can't be played. */
-  resolveStream(track: Track, signal: AbortSignal): Promise<ResolvedStream>;
+  resolveStream(track: Track, signal: AbortSignal, hints?: ResolveHints): Promise<ResolvedStream>;
 }
 
 export class StreamUnavailableError extends Error {

@@ -1,6 +1,13 @@
+import packageJson from "../package.json" with { type: "json" };
 import { bootstrap } from "./bootstrap.ts";
+import { BotHeartbeat } from "./bridge/BotHeartbeat.ts";
+import { BridgeCommandConsumer } from "./bridge/BridgeCommandConsumer.ts";
+import { GuildDirectoryPublisher } from "./bridge/GuildDirectoryPublisher.ts";
+import { PlayerEventPublisher } from "./bridge/PlayerEventPublisher.ts";
 import type { Config, ResolverName } from "./core/Config.ts";
+import { createDatabase } from "./core/Database.ts";
 import { HovorylkaClient } from "./core/HovorylkaClient.ts";
+import { newId } from "./core/ids.ts";
 import { Lifecycle } from "./core/Lifecycle.ts";
 import type { Logger } from "./core/Logger.ts";
 import { BunProcessRunner } from "./core/ProcessRunner.ts";
@@ -8,14 +15,34 @@ import { RedisConnection } from "./core/RedisConnection.ts";
 import { CommandRegistry } from "./discord/commands/CommandRegistry.ts";
 import { EightBallCommand } from "./discord/commands/fun/EightBallCommand.ts";
 import { PingCommand } from "./discord/commands/fun/PingCommand.ts";
+import { ClearCommand } from "./discord/commands/music/ClearCommand.ts";
+import { JoinCommand } from "./discord/commands/music/JoinCommand.ts";
+import { LeaveCommand } from "./discord/commands/music/LeaveCommand.ts";
+import { LoopCommand } from "./discord/commands/music/LoopCommand.ts";
+import { MoveCommand } from "./discord/commands/music/MoveCommand.ts";
+import { NowPlayingCommand } from "./discord/commands/music/NowPlayingCommand.ts";
+import { PauseCommand } from "./discord/commands/music/PauseCommand.ts";
 import { PlayCommand } from "./discord/commands/music/PlayCommand.ts";
+import { QueueCommand } from "./discord/commands/music/QueueCommand.ts";
+import { RemoveCommand } from "./discord/commands/music/RemoveCommand.ts";
+import { ResumeCommand } from "./discord/commands/music/ResumeCommand.ts";
+import { ShuffleCommand } from "./discord/commands/music/ShuffleCommand.ts";
 import { SkipCommand } from "./discord/commands/music/SkipCommand.ts";
 import { StopCommand } from "./discord/commands/music/StopCommand.ts";
+import { VolumeCommand } from "./discord/commands/music/VolumeCommand.ts";
 import { ComponentRegistry } from "./discord/components/ComponentRegistry.ts";
+import { PlayerButtonHandler } from "./discord/components/PlayerButtonHandler.ts";
+import { PlayPromptButton } from "./discord/components/PlayPromptButton.ts";
+import { QueueButtonHandler } from "./discord/components/QueueButtonHandler.ts";
 import { EventRegistry } from "./discord/events/EventRegistry.ts";
 import { InteractionCreateEvent } from "./discord/events/InteractionCreateEvent.ts";
 import { ReadyEvent } from "./discord/events/ReadyEvent.ts";
 import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts";
+import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.ts";
+import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
+import { PlayPrompts } from "./discord/prompts/PlayPrompts.ts";
+import { PlayHistoryRecorder } from "./history/PlayHistoryRecorder.ts";
+import { PlayHistoryRepository } from "./history/PlayHistoryRepository.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
@@ -25,6 +52,8 @@ import type { StreamResolver } from "./music/streams/StreamResolver.ts";
 import { StreamResolverChain } from "./music/streams/StreamResolverChain.ts";
 import { YoutubeiStreamResolver } from "./music/streams/YoutubeiStreamResolver.ts";
 import { YtDlpStreamResolver } from "./music/streams/YtDlpStreamResolver.ts";
+import { PlayerRecoveryService } from "./persistence/PlayerRecoveryService.ts";
+import { PlayerStateStore } from "./persistence/PlayerStateStore.ts";
 import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
 import { IdleWatcher } from "./player/IdleWatcher.ts";
 import { PlayerController } from "./player/PlayerController.ts";
@@ -43,7 +72,13 @@ export interface App {
 export function buildApp(config: Config, logger: Logger): App {
   const client = new HovorylkaClient(config.discord.token);
   const runner = new BunProcessRunner();
-  const redis = new RedisConnection(config.redisUrl, logger.child({ component: "redis" }));
+  const redisLogger = logger.child({ component: "redis" });
+  const redis = new RedisConnection(config.redisUrl, redisLogger);
+  // Blocking XREADGROUP ties a connection up for seconds, so the command stream gets its own.
+  const redisStream = new RedisConnection(
+    config.redisUrl,
+    redisLogger.child({ connection: "stream" }),
+  );
 
   // Music: sources (search/metadata) and stream resolvers (play time only).
   const musicLogger = logger.child({ component: "music" });
@@ -97,14 +132,67 @@ export function buildApp(config: Config, logger: Logger): App {
   );
   players.on("created", (player) => idle.watch(player));
 
+  // Play history (F11): Postgres, written only here. Off without DATABASE_URL; never blocks playback.
+  const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
+  const history = database
+    ? new PlayHistoryRecorder(
+        new PlayHistoryRepository(database),
+        logger.child({ component: "history" }),
+        {
+          newId,
+        },
+      )
+    : null;
+  if (history) players.on("created", (player) => history.attach(player));
+  else logger.warn("DATABASE_URL is not set: play history is off");
+
+  // Persistence (F05): snapshots in Redis, restored on boot.
+  const persistenceLogger = logger.child({ component: "persistence" });
+  const state = new PlayerStateStore(redis, () => players.list(), persistenceLogger);
+
+  // Bridge (F06): state out to the board, commands in from it. Redis is the only rendezvous.
+  const bridgeLogger = logger.child({ component: "bridge" });
+  const events = new PlayerEventPublisher(redis, state, bridgeLogger);
+  const recovery = new PlayerRecoveryService(client, players, state, events, persistenceLogger);
+  players.on("created", (player) => events.attach(player));
+  const directory = new GuildDirectoryPublisher(client, redis, bridgeLogger);
+  const heartbeat = new BotHeartbeat(redis, { version: packageJson.version }, bridgeLogger);
+  const consumer = new BridgeCommandConsumer(redisStream, redis, controller, bridgeLogger);
+
+  // Discord UX (F07): one self-updating Now Playing panel per guild.
+  const panels = new NowPlayingPanelManager(
+    new DiscordPanelMessenger(client),
+    redis,
+    logger.child({ component: "panel" }),
+    { boardUrl: config.boardUrl },
+  );
+  players.on("created", (player) => panels.attach(player));
+  // F14: questions /play asks before enqueuing (whole playlist or just this video).
+  const prompts = new PlayPrompts(logger.child({ component: "prompts" }));
+
   const commands = new CommandRegistry()
     .register(new PingCommand())
     .register(new EightBallCommand())
-    .register(new PlayCommand(controller))
+    .register(new PlayCommand(controller, panels, prompts))
+    .register(new PauseCommand(controller))
+    .register(new ResumeCommand(controller))
     .register(new SkipCommand(controller))
-    .register(new StopCommand(controller));
+    .register(new StopCommand(controller))
+    .register(new LeaveCommand(controller))
+    .register(new JoinCommand(controller))
+    .register(new VolumeCommand(controller))
+    .register(new QueueCommand(controller))
+    .register(new NowPlayingCommand(controller, panels))
+    .register(new RemoveCommand(controller))
+    .register(new MoveCommand(controller))
+    .register(new ShuffleCommand(controller))
+    .register(new ClearCommand(controller))
+    .register(new LoopCommand(controller));
 
-  const components = new ComponentRegistry();
+  const components = new ComponentRegistry()
+    .register(new PlayerButtonHandler(controller))
+    .register(new QueueButtonHandler(controller))
+    .register(new PlayPromptButton(controller, prompts, panels));
 
   new EventRegistry(logger)
     .register(new ReadyEvent(logger))
@@ -114,13 +202,31 @@ export function buildApp(config: Config, logger: Logger): App {
 
   logger.debug({ resolvers: streams.resolverNames }, "Stream resolvers");
 
-  // Started in this order, stopped in reverse: players drop their voice connections before the
-  // client goes. F05 adds persistence after "players", so state is saved before that.
+  // Started in this order, stopped in reverse: the consumer stops taking commands first, and
+  // players drop their voice connections before the client goes. Persistence saves the final
+  // positions before the players are destroyed, and recovery finishes before board commands come in.
+  // The panels start rendering only after recovery, so they re-attach to their old messages.
   const lifecycle = new Lifecycle(logger)
     .add("binaries", binaries)
     .add("redis", redis)
-    .add("discord-client", client)
-    .add("players", players);
+    .add("redis-stream", redisStream)
+    .add("discord-client", client);
+  // Before the players: open rows from a crash are closed before anything plays again, and on
+  // shutdown pending history writes finish after the players are gone.
+  if (database && history) {
+    lifecycle
+      .add("database", { stop: async () => database.$client.close() })
+      .add("history", history);
+  }
+  lifecycle
+    .add("players", players)
+    .add("persistence", state)
+    .add("guild-directory", directory)
+    .add("heartbeat", heartbeat)
+    .add("player-recovery", recovery)
+    .add("panels", panels)
+    .add("prompts", prompts)
+    .add("bridge-consumer", consumer);
 
   return { client, commands, components, lifecycle };
 }

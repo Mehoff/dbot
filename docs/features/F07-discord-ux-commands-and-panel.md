@@ -1,6 +1,6 @@
 # F07: Discord UX: slash commands + Now Playing panel
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F04 (F05 for panel re-attach)
+**Status:** Implemented (live check pending) · **Apps:** bot · **Depends on:** F04 (F05 for panel re-attach)
 
 ## Goal
 
@@ -17,22 +17,34 @@ YouTube Music search, and one persistent, self-updating **Now Playing panel** pe
 - Every reply, the panel and `/queue` are **Components V2 cards** built from `discord/cards/`
   ([F16](F16-rich-reply-cards.md)): tones, track card, list card, `CommandContext.reply(card, { ephemeral })`.
   Where this spec says "embed", read "card".
+- **Panel channel follows `/play`** (owner, 2026-12-04): a successful `/play` from another text channel deletes the old panel
+  message and posts it there. `/nowplaying` re-posts it at the bottom of the current channel. Without a Discord `/play`
+  (dashboard sessions) it goes to the voice channel's built-in chat.
+- **`/play` replies compactly** (owner): one public success line ("▶️ Playing X" / "➕ Added X · #3 in queue" /
+  "➕ Added 12 tracks · 45:00" + "Requested by @user"). The panel carries the details, so they aren't repeated.
+- **Idle panel** (owner): edited once to "Nothing playing" with its buttons disabled, then forgotten (Redis key deleted),
+  so the next session posts a fresh panel at the bottom of the chat.
+- **`BOARD_URL`** (owner): optional bot env now. Unset → no "Open dashboard" button.
+- The panel renders nothing until F05 recovery has finished (`Lifecycle`: `panels` starts after `player-recovery`):
+  a restored player passes through idle, and rendering that would forget the old message instead of re-attaching.
+- Confirmations for every other command are ephemeral (`/skip` and `/stop` included). A `connecting` player gets no
+  panel render (it's a moment away from playing).
 
 ## Commands
 
-| Command                                         | Options                                                                                                             | Behavior                                                                             |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `/play`                                         | `query` (string, required, **autocomplete**), `next` (bool), `playlist` (bool), `channel` (voice channel, optional) | Enqueue (or play next). Joins the user's VC (or `channel`) if not connected          |
-| `/pause`, `/resume`, `/skip`, `/stop`, `/leave` | n/a                                                                                                                 | As in F04                                                                            |
-| `/join`                                         | `channel` (optional)                                                                                                | Join or move to the given channel or the user's channel                              |
-| `/volume`                                       | `level` (int 0–150, optional)                                                                                       | No option → show the current volume                                                  |
-| `/queue`                                        | `page` (optional)                                                                                                   | Ephemeral embed, 10 items/page, prev/next buttons (`queue:page:<n>`), total duration |
-| `/nowplaying`                                   | n/a                                                                                                                 | Re-posts/bumps the panel to the current channel                                      |
-| `/remove`                                       | `position` (int, autocomplete shows titles)                                                                         | Remove by 1-based position → resolved to item id                                     |
-| `/move`                                         | `from`, `to`                                                                                                        | Reorder                                                                              |
-| `/shuffle`, `/clear`                            | n/a                                                                                                                 |                                                                                      |
-| `/loop`                                         | `mode` (choices off/track/queue)                                                                                    |                                                                                      |
-| `/ping`, `/8ball`                               | n/a                                                                                                                 | Kept from the original bot                                                           |
+| Command                                         | Options                                                                                                             | Behavior                                                                                                                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/play`                                         | `query` (string, required, **autocomplete**), `next` (bool), `playlist` (bool), `channel` (voice channel, optional) | Enqueue (or play next). Joins the user's VC (or `channel`) if not connected. A playlist link without `playlist` asks first (F14); songs left from before ask first too, unless `queue` (resume/replace/add) is set (F15) |
+| `/pause`, `/resume`, `/skip`, `/stop`, `/leave` | n/a                                                                                                                 | As in F04                                                                                                                                                                                                                |
+| `/join`                                         | `channel` (optional)                                                                                                | Join or move to the given channel or the user's channel                                                                                                                                                                  |
+| `/volume`                                       | `level` (int 0–150, optional)                                                                                       | No option → show the current volume                                                                                                                                                                                      |
+| `/queue`                                        | `page` (optional)                                                                                                   | Ephemeral embed, 10 items/page, prev/next buttons (`queue:page:<n>`), total duration                                                                                                                                     |
+| `/nowplaying`                                   | n/a                                                                                                                 | Re-posts/bumps the panel to the current channel                                                                                                                                                                          |
+| `/remove`                                       | `position` (int, autocomplete shows titles)                                                                         | Remove by 1-based position → resolved to item id                                                                                                                                                                         |
+| `/move`                                         | `from`, `to`                                                                                                        | Reorder                                                                                                                                                                                                                  |
+| `/shuffle`, `/clear`                            | n/a                                                                                                                 |                                                                                                                                                                                                                          |
+| `/loop`                                         | `mode` (choices off/track/queue)                                                                                    |                                                                                                                                                                                                                          |
+| `/ping`, `/8ball`                               | n/a                                                                                                                 | Kept from the original bot                                                                                                                                                                                               |
 
 Without the `playlist` option, a playlist link makes `/play` ask "whole playlist or just this video?" ([F14](F14-playlist-link-prompt.md)).
 With nothing playing but songs left in the queue, `/play` asks "resume the queue + add, or clear + play this?"
@@ -49,7 +61,7 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 
 - `NowPlayingPanelManager` (bot, `src/discord/panel/`): one `NowPlayingPanel` per guild. It subscribes to `stateChanged`.
 - **Channel:** the `textChannelId` of the last Discord `/play`. For dashboard-started sessions with no text channel,
-  use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`) for F05 re-attach.
+  use the voice channel's built-in text chat. The panel message id is stored in Redis (`hovorylka:guild:{id}:panel`, add a `keys.panel` builder). On boot, after F05's recovery, the panel re-attaches to that message, or posts a new one (moved here from F05 step 4).
 - **Content (V2 card, `brand` tone, buttons in action rows inside the container):** artwork thumbnail, title (linked), artists, `requested by @user`, duration with the
   **Discord timestamp** of the expected end (`<t:...:R>`) instead of a live progress bar (no edit spam), volume,
   loop mode, the next 3 queue items, status line (paused / alone-paused / error notice).
@@ -62,12 +74,12 @@ Always `deferReply()` for `/play` (resolution can exceed 3s).
 
 ## Implementation steps
 
-1. Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
+1. [x] Command classes (one file each under `discord/commands/music/`), sharing a `MusicCommand` base that resolves
    `guildId`/`actor`/voice channel and maps `PlayerError` → message (shared messages map from `@hovorylka/shared`).
-2. `/play` autocomplete + the `ytm:` value scheme.
-3. Panel manager, card builder in `discord/cards/` (a pure function from `PlayerSnapshot` → `Card`, for testability), button handlers.
+2. [x] `/play` autocomplete + the `ytm:` value scheme.
+3. [x] Panel manager, card builder in `discord/cards/` (a pure function from `PlayerSnapshot` → `Card`, for testability), button handlers.
    Panel edits must keep sending V2 components: a V2 message can't go back to `content`/`embeds`.
-4. Queue paging buttons. Re-register commands.
+4. [x] Queue paging buttons. Re-register commands (`bun run register`, done by the operator at the live check).
 
 ## Acceptance criteria
 
@@ -87,4 +99,4 @@ Snapshot → embed payload (pure, golden tests), the edit throttle with fake tim
 
 ## Open questions
 
-- Should the panel be pinned / sent to a fixed "music" channel per guild instead of following `/play`? (Default: follows `/play`. A per-guild setting can come later.)
+None. (Panel channel: answered above. A fixed per-guild music channel can come later as a setting.)

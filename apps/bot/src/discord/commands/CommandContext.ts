@@ -6,6 +6,7 @@ import {
   type VoiceBasedChannel,
 } from "discord.js";
 import type { Logger } from "../../core/Logger.ts";
+import { actorOf } from "../actor.ts";
 import { type Card, cardEdit, cardReply } from "../cards/card.ts";
 import { UserFacingError } from "../UserFacingError.ts";
 
@@ -25,12 +26,8 @@ export class CommandContext {
     return this.interaction.guildId;
   }
 
-  /** The same `Actor` shape the bridge sends, so PlayerController sees one input type. */
   get actor(): Actor {
-    const { user, member } = this.interaction;
-    const displayName =
-      (member && "displayName" in member ? member.displayName : null) ?? user.displayName;
-    return { userId: user.id, displayName, avatarUrl: user.displayAvatarURL() };
+    return actorOf(this.interaction);
   }
 
   requireGuild(): Guild {

@@ -1,6 +1,6 @@
 # F14: Ask before enqueuing a playlist link
 
-**Status:** Planned · **Apps:** bot · **Depends on:** F04, F07 (`/play` options)
+**Status:** Implemented (live check pending) · **Apps:** bot · **Depends on:** F04, F07 (`/play` options)
 
 ## Goal
 
@@ -23,7 +23,14 @@ list, and neither is obvious to the user.
 - Timeout **60s**: nothing is added, and the prompt is edited to "No choice made, nothing was added."
 - The voice channel is picked when the button is pressed (the user may have moved), through the normal
   `PlayerController.play` path.
-- The dashboard (F10) is out of scope here. It keeps using the `playlist` option directly.
+- The dashboard (F10) is out of scope here. It sends the `playlist` option directly, and F10 asks the same question
+  in its own UI when a playlist link is pasted (owner, 2026-12-04).
+- Timeout: nothing is added (owner, 2026-12-04), no fallback to "just this video".
+- `MusicSource.canHandle` was replaced by `inspectUrl` (non-null = handled). The bridge keeps its boolean
+  `play.playlist` (true = `all`, false = `single`).
+- After a choice the ephemeral prompt is deleted once the public result is posted. On a play error the prompt
+  is replaced by the error instead. The prompt's single-choice button reads "Just the first track" for a bare
+  playlist link.
 
 ## Design
 
@@ -59,13 +66,13 @@ as an ephemeral follow-up from the shared messages map).
 
 ## Implementation steps
 
-1. `inspectUrl` on `MusicSource` / `YouTubeMusicSource` / `MusicSourceRegistry` + tests.
-2. `PlayOptions.playlist: "all" | "single"` in `PlayerController.resolveTracks` (first track for a pure
+1. [x] `inspectUrl` on `MusicSource` / `YouTubeMusicSource` / `MusicSourceRegistry` + tests.
+2. [x] `PlayOptions.playlist: "all" | "single"` in `PlayerController.resolveTracks` (first track for a pure
    playlist + `"single"`) + tests.
-3. `PlayPrompts` store (TTL, take-once, pending questions) + tests with injected timers.
-4. `/play`: when there's no `playlist` option and `inspectUrl` says `track_in_playlist`/`playlist`, reply with the prompt.
-5. `PlayPromptButton`, registered in `ComponentRegistry`.
-6. Update F07's `/play` row and the bot `CLAUDE.md`.
+3. [x] `PlayPrompts` store (TTL, take-once, pending questions) + tests with injected timers.
+4. [x] `/play`: when there's no `playlist` option and `inspectUrl` says `track_in_playlist`/`playlist`, reply with the prompt.
+5. [x] `PlayPromptButton`, registered in `ComponentRegistry`.
+6. [x] Update F07's `/play` row and the bot `CLAUDE.md`.
 
 ## Acceptance criteria
 
@@ -90,5 +97,4 @@ and the prompt store (take-once, expiry with fake timers). Live: the acceptance 
 
 ## Open questions
 
-- Should the dashboard (F10) show the same choice when a playlist link is pasted?
-- On timeout, add nothing (current decision) or fall back to "just this video"?
+None (both answered, see Locked decisions).

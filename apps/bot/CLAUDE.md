@@ -10,8 +10,11 @@ mainly concern this app are F02–F07 and F11.
 ## Current state
 
 F02 (skeleton), F03 (audio engine) and F04 (player + queue) are done. Playback is controlled through
-`PlayerController` (`player/`). Discord has a minimal `/play`, `/skip` and `/stop` (`discord/commands/music/`);
-F07 adds the rest of the commands and the Now Playing panel.
+`PlayerController` (`player/`). F07 added every music slash command (`discord/commands/music/`, `/play` with
+autocomplete) and the self-updating Now Playing panel with buttons (`discord/panel/`). F06's bot side (`bridge/`) publishes snapshots,
+notices, the guild directory and a heartbeat, and runs board commands from the Redis stream. F05 (`persistence/`)
+saves every snapshot to Redis and restores players (queue, position, voice channel) on boot. F11 (`history/`) records
+every playback start/end in Postgres (`play_history`); optional, off without `DATABASE_URL`.
 
 ```
 src/
@@ -19,12 +22,28 @@ src/
 ├─ register-commands.ts   # `bun run register` (builds the graph, PUTs commands, no login)
 ├─ bootstrap.ts           # env → Config (exit 1 on error) + logger, shared by both entries
 ├─ core/                  # Config, Logger, HovorylkaClient, Lifecycle, Result,
-│                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter)
+│                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter), streamReply
+├─ history/              # F11: PlayHistoryRepository (Drizzle on bun-sql, `core/Database.ts`), PlayHistoryRecorder
+│                         # (trackStarted/trackEnded → rows, retries, rate-limited outage logs, closes crash leftovers)
+├─ persistence/           # F05: PlayerStateStore (snapshot SET/TTL, active set, 5s position checkpoints, final save),
+│                         # planRecovery (pure boot decision), PlayerRecoveryService (restore + rejoin on boot)
+├─ bridge/                # F06: PlayerEventPublisher (snapshot save + PUBLISH, notices), GuildDirectoryPublisher
+│                         # (botGuilds + guildMeta), BotHeartbeat, BridgeCommandConsumer (stream → dispatchCommand
+│                         # → PlayerController → reply), guildMeta (Guild → GuildMeta)
 ├─ discord/
-│  ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral)
-│  ├─ cards/              # F16: Components V2 cards (pure): card (tones, payloads), format, trackCards, playerCards
-│  ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*, music/* (play, skip, stop)
-│  ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`)
+│  ├─ UserFacingError.ts  # throw it from a handler to show its message to the user (ephemeral); `unwrap(result)` for PlayerController results
+│  ├─ actor.ts            # actorOf(interaction): the Actor PlayerController takes
+│  ├─ cards/              # F16: Components V2 cards (pure): card (tones, payloads), format, trackCards, playerCards,
+│  │                      # panelCards (F07: Now Playing panel + /queue pages, from a PlayerSnapshot)
+│  ├─ commands/           # SlashCommand, CommandContext, CommandRegistry, fun/*, music/* (MusicCommand base, one file
+│  │                      # per command, autocompleteChoices: `ytm:<videoId>` picks, queue positions)
+│  ├─ components/         # ButtonHandler, ComponentRegistry, customId (`<prefix>:<action>[:<arg>]`),
+│  │                      # PlayerButtonHandler (`player:*`, panel), QueueButtonHandler (`queue:page:<n>`),
+│  │                      # PlayPromptButton (`play:<answer>:<promptId>`, F14)
+│  ├─ prompts/            # F14/F15: PlayPrompts (in-memory `/play` questions: take-once, 60s expiry, reopen for
+│  │                      # the next question), applyAnswer, questionsFor (kept queue first, then playlist)
+│  ├─ panel/              # F07: NowPlayingPanelManager (one message per guild, ≤1 edit/2s, re-attach via `keys.panel`),
+│  │                      # PanelMessenger (Discord send/edit/delete seam), panelControls (loop cycle, volume step)
 │  └─ events/             # DiscordEvent, EventRegistry, ReadyEvent, InteractionCreateEvent, VoiceStateUpdateEvent
 ├─ player/
 │  ├─ PlayerController.ts # the ONLY control entry point: authorize, pick the voice channel, resolve, delegate
@@ -35,7 +54,7 @@ src/
 │  └─ playerError.ts      # PlayerError { code, message } from the shared messages map
 └─ music/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput
-   ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (URL parsing, mapping, Innertube)
+   ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (mapping, Innertube; URL parsing is `parseYouTubeUrl` in @hovorylka/shared)
    ├─ streams/            # StreamResolver, StreamResolverChain, Youtubei- and YtDlpStreamResolver
    ├─ search/SearchCache.ts
    ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection
@@ -79,6 +98,10 @@ src/
 - Stream clients are tried in `YOUTUBEI_CLIENTS` order. Only `VISIONOS` serves whole files without a PO token (2026-10).
   If playback breaks, try other clients or set `YOUTUBE_PO_TOKEN`, then fall back to `DISABLE_RESOLVERS=youtubei`.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
+- Cookies (F13, `YOUTUBE_COOKIES_PATH`) go to **yt-dlp only**, and only to retry an `age_restricted` failure (or when
+  youtubei.js already said so, or the video is in the 1h age memo). youtubei.js is always anonymous. A cookie retry that
+  still fails is `cookies_rejected` (re-export them: runbook in `README.md`). Cookie runs hold a `Mutex` (url mode) or use a
+  temp copy (pipe mode) because yt-dlp writes the jar back to the file.
 
 ## Architecture (OOP)
 
@@ -118,13 +141,17 @@ Rules:
 - Bun APIs go through adapters: child processes via `ProcessRunner`, Redis via `RedisConnection`. Don't call
   `Bun.spawn`/`Bun.redis` elsewhere (keeps a Node switch cheap and lets tests fake them)
 - `bun scripts/voice-spike.ts [--file x.mp3] [--channel id]`: standalone voice check (no Redis, no music stack)
+- `bun run bridge <action> <guildId> [args] [--user id] [--channel id]`: send one bridge command to the running bot
+  and print the reply. `bun run bridge watch <guildId>` prints that guild's player events
+- Redis connections: `redis` (everything) and `redis-stream` (blocking XREADGROUP only). A subscribed connection
+  can't run other commands, so anything that subscribes needs its own `RedisConnection`
 - Docs for Bun APIs: `node_modules/bun-types/docs/**.mdx`
 
 ## Env
 
 See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (optional),
-`REDIS_URL`, `DATABASE_URL`, `YOUTUBE_COOKIES_PATH`/PO token settings (optional, F03),
-`IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`.
+`REDIS_URL`, `DATABASE_URL` (optional, F11 history), `YOUTUBE_COOKIES_PATH` (optional, F13: yt-dlp, age-restricted only), PO token settings (optional, F03),
+`IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`. `BOARD_URL` (optional, F07: the panel's "Open dashboard" button).
 As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
 `YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`,
 `DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. F04 added `DEFAULT_VOLUME` (0–150), `MAX_QUEUE_SIZE`,

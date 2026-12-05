@@ -7,14 +7,17 @@
     "dev": "bun --watch src/main.ts",
     "start": "bun src/main.ts",
     "register": "bun src/register-commands.ts",
+    "bridge": "bun scripts/bridge-send.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
   "dependencies": {
     "@discordjs/voice": "^0.19.2",
+    "@hovorylka/db": "workspace:*",
     "@hovorylka/shared": "workspace:*",
     "@snazzah/davey": "^0.1.12",
     "discord.js": "^14.27.0",
+    "drizzle-orm": "^0.45.4",
     "opusscript": "^0.1.1",
     "pino": "^10.4.0",
     "youtubei.js": "^18.2.0",

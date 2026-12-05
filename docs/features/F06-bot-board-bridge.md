@@ -1,6 +1,7 @@
 # F06: Bot ↔ board bridge (Redis contract)
 
-**Status:** Planned · **Apps:** shared, bot, board · **Depends on:** F04
+**Status:** Implemented (shared + bot + CLI + board `BridgeClient` in F08), live check pending ·
+**Apps:** shared, bot (board in F08) · **Depends on:** F04
 
 ## Goal
 
@@ -24,6 +25,16 @@ keeps the door open for multiple bot instances/shards later.
 - Commands use a **Redis Stream** with a consumer group (at-least-once, survives a short bot restart).
   Every command has an `expiresAt` (now + 10s), and the bot drops expired commands without executing them
   (so pressing "skip" while the bot was down doesn't skip 5 songs later). Replies use pub/sub.
+- Decided while implementing (2026-10-27):
+  - `ok` replies carry typed data: `BRIDGE_RESULT_SCHEMAS[action.type]` in shared (play, skip, stop, setVolume,
+    setLoop, search). The other actions reply without data. `play` replies with a summary
+    (`added` count + `first` item), not every added item, because a playlist can add hundreds.
+  - `play` carries `input: { query } | { track: { source, sourceId } }`, the same shape as `PlayerController.play`.
+  - One more bridge error code, `internal`: the controller threw. The bot logs the error, and the sender gets a generic message.
+  - One consumer (`bot-1` in group `bot`). On start it re-reads **its own** pending list (`XREADGROUP ... 0`)
+    instead of `XAUTOCLAIM`, which only matters with several consumers (deferred with sharding).
+  - The board-side `BridgeClient` is built in F08, its first caller. node-redis (`redis`) is approved for it.
+  - `searchCache` moved to `hovorylka:cache:search:*` (the old entries just expire). `userGuilds` is added in F08.
 
 ## Contract (`packages/shared/src/`)
 
@@ -35,15 +46,16 @@ export const keys = {
   guildMeta:     (g: string) => `hovorylka:guild:${g}:meta`,       // STRING json GuildMeta
   botGuilds:     () => `hovorylka:bot:guilds`,                      // SET of guildIds
   botHeartbeat:  () => `hovorylka:bot:heartbeat`,                   // STRING json { startedAt, at, version }, TTL 15s
-  activePlayers: () => `hovorylka:bot:active-players`,              // SET of guildIds with a non-idle player (F05)
+  activePlayers: () => `hovorylka:bot:active-players`,              // SET of guildIds with a stored player snapshot (F05)
   commands:      () => `hovorylka:commands`,                        // STREAM
   replies:       (instanceId: string) => `hovorylka:replies:${instanceId}`, // PUBSUB per board instance
   searchCache:   (hash: string) => `hovorylka:cache:search:${hash}`,
-  userGuilds:    (userId: string) => `hovorylka:cache:user-guilds:${userId}`, // F08
+  userGuilds:    (userId: string) => `hovorylka:cache:user-guilds:${userId}`, // F08: STRING json UserGuild[], TTL 120s (board)
+  auth:          (key: string) => `hovorylka:auth:${key}`,                 // F08: Better Auth secondaryStorage (board)
 };
 
 // schemas (zod) → types
-Actor          { userId, displayName, avatarUrl? }
+Actor          { userId, displayName, avatarUrl?, origin?: "discord"|"dashboard" } // origin: F11 history `via`
 TrackDto       { source, sourceId, title, artists[], album?, durationMs|null, artworkUrl?, url, isLive }
 QueueItemDto   { id, track: TrackDto, requestedBy: Actor, addedAt }
 PlayerSnapshot {
@@ -51,7 +63,8 @@ PlayerSnapshot {
   status: "idle"|"connecting"|"connected"|"playing"|"paused",
   voiceChannelId: string|null, textChannelId: string|null,
   current: QueueItemDto|null, positionMs, positionUpdatedAt,
-  queue: QueueItemDto[], loop: "off"|"track"|"queue", volume,
+  queue: QueueItemDto[], resumeAtMs: number|null, // F15: where the queue head resumes (defaults to null)
+  loop: "off"|"track"|"queue", volume,
   pausedReason: "user"|"alone"|null,
   lastError: { code, message, at } | null
 }
@@ -66,9 +79,15 @@ BridgeCommand  { v: 1, id (uuid), guildId, actor: Actor, issuedAt, expiresAt, re
                    setVolume { volume } | setLoop { mode }
                    queueRemove { itemId } | queueMove { itemId, toIndex } | queueShuffle | queueClear
                    search { query, limit }  }
-BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* per action: e.g. Track[] for search */ }
-             | { v: 1, commandId, ok: false, error: { code: PlayerErrorCode | "expired" | "invalid" | "forbidden", message } }
+BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* shaped by BRIDGE_RESULT_SCHEMAS[action.type] */ }
+             | { v: 1, commandId, ok: false, error: { code: BridgeErrorCode, message } }
+BridgeErrorCode = PlayerErrorCode | "expired" | "invalid" | "forbidden" | "internal" | "bot_unavailable"
+BotHeartbeat   { v: 1, startedAt, at, version }
 ```
+
+As built: `keys.ts`, `guild.ts` (`GuildMeta`, `BotHeartbeat`), `events.ts` (`PlayerEvent`, `NOTICE_CODES` + messages),
+`commands.ts` (`BridgeAction`, `BridgeCommand`, `BridgeReply`, `BRIDGE_RESULT_SCHEMAS`, `BRIDGE_ERROR_MESSAGES`,
+`COMMAND_TTL_MS`, `COMMAND_STREAM_FIELD`). The `play` action is `{ type: "play", input: { query } | { track }, voiceChannelId?, position?, playlist? }`.
 
 `PlayerErrorCode` and the user-facing messages map live in shared, so the dashboard and Discord show identical texts.
 
@@ -77,15 +96,22 @@ BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* per action: e.g. T
 ### Bot side (`apps/bot/src/bridge/`)
 
 - `PlayerEventPublisher`: subscribes to every `GuildPlayer.stateChanged`, sets `keys.player(g)`
-  (F05 owns the write policy and the two share the code path), and `PUBLISH`es the event. Also publishes `notice` events.
+  through F05's `PlayerStateStore.save` (it owns the TTL / active-set policy; an idle player with an empty queue
+  has **no** key, and the board reads a missing key as idle), and `PUBLISH`es the event. Also publishes `notice` events.
 - `GuildDirectoryPublisher`: on ready and on `guildCreate`/`guildDelete`/`guildUpdate`/`channel*`/`voiceStateUpdate`
   (debounced 1s per guild) it maintains `botGuilds` and `guildMeta`. `canJoin` = the bot has Connect+Speak and the channel isn't full.
 - `BotHeartbeat`: every 5s `SET heartbeat EX 15`.
 - `BridgeCommandConsumer`: `XGROUP CREATE ... MKSTREAM` (ignore BUSYGROUP), loop `XREADGROUP BLOCK 5000 COUNT 50`.
-  For each message: parse → drop if expired (reply `expired`) → check the bot is in the guild → map to a
-  `PlayerController` call → `PUBLISH replyTo` with the reply → `XACK`. On boot, process pending entries (`XAUTOCLAIM`),
-  where the expiry check handles old ones. Trim the stream with `XADD ... MAXLEN ~ 10000` on the producer side.
-- Uses a **dedicated Redis connection** for blocking reads and another for subscriptions (pub/sub connections can't run normal commands).
+  For each message: parse → drop if expired (reply `expired`) → map to a `PlayerController` call (`dispatchCommand`,
+  which also answers `not_in_guild`) → `PUBLISH replyTo` with the reply → `XACK`. Malformed entries are acked,
+  answered with `invalid` when the sender is readable, and skipped. Entries run concurrently (a slow `play` doesn't
+  hold up other guilds; `GuildPlayer` serializes within a guild). On boot, process this consumer's pending entries
+  first, where the expiry check handles old ones. Trim the stream with `XADD ... MAXLEN ~ 10000` on the producer side.
+- Uses a **dedicated Redis connection** for blocking reads (`redis-stream`). The bot publishes but never subscribes,
+  so it needs no subscriber connection. The CLI and the board do.
+- `GuildDirectoryPublisher` binds its own client listeners (guild create/update/delete, channel create/update/delete,
+  role update, voice state) because they all mean "refresh guild X", debounced 1s. `canJoin` shares
+  `canSpeakIn` (`player/voicePermissions.ts`) with `PlayerController`, plus discord.js `joinable` for full channels.
 
 ### Board side (`apps/board/src/server/bridge/`)
 
@@ -98,13 +124,13 @@ BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* per action: e.g. T
 
 ## Implementation steps
 
-1. Write the schemas + `keys` + error codes in `packages/shared`, with round-trip tests.
-   F04 already added `TrackDto`, `QueueItemDto`, `PlayerSnapshot` (`player.ts`) and `PlayerErrorCode` +
-   messages (`playerErrors.ts`). Still to do: `keys`, `GuildMeta`, `PlayerEvent`, `BridgeCommand`, `BridgeReply`.
-2. Bot: `RedisConnection` adapter (wraps `Bun.redis`/`RedisClient`; separate instances for blocking reads/sub/pub),
-   then the publisher, directory, heartbeat and consumer. Wire them in `main.ts` with lifecycle stop hooks.
-3. Board: `server/redis.ts` (node-redis clients: main, subscriber), `BridgeClient`.
-4. A dev CLI `apps/bot/scripts/bridge-send.ts` that sends a command and prints the reply, for testing without the UI.
+1. [x] Write the schemas + `keys` + error codes in `packages/shared`, with round-trip tests.
+2. [x] Bot: `RedisConnection` adapter (Bun 1.4.3's `RedisClient` has native stream and pub/sub commands, so no raw
+   `.send()`), then the publisher, directory, heartbeat and consumer. Wired in `main.ts` with lifecycle stop hooks.
+3. Moved to F08 (step 0): board `server/redis.ts` + `BridgeClient`.
+4. [x] Dev CLI `apps/bot/scripts/bridge-send.ts` (`bun run bridge <action> <guildId> ...`, or `watch <guildId>`).
+5. [ ] Live check with the operator (acceptance criteria below). The real XREADGROUP reply shape gets confirmed here:
+   `parseStreamReply` accepts both the RESP3 map and the RESP2 array.
 
 ## Acceptance criteria
 
@@ -119,6 +145,8 @@ BridgeReply    { v: 1, commandId, ok: true, data?: unknown /* per action: e.g. T
 
 Schema tests (valid/invalid samples), consumer mapping tests with a fake `PlayerController`, and
 `BridgeClient` timeout/correlation tests with an in-memory fake Redis (or a real Redis in CI via compose).
+As built: `bridge/*.test.ts` use `__fixtures__/FakeRedis.ts` and `FakeController.ts`. The publisher test drives a
+real `GuildPlayer` over the player fakes. `BridgeClient` tests (correlation, timeout, ref-counted subscribe) live in `apps/board/src/server/bridge/`.
 
 ## Risks & gotchas
 

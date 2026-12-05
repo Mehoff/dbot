@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const ACTOR_ORIGINS = ["discord", "dashboard"] as const;
+export type ActorOrigin = (typeof ACTOR_ORIGINS)[number];
+
 export const SnowflakeSchema = z.string().regex(/^\d{17,20}$/, "must be a Discord snowflake");
 
 /**
@@ -10,5 +13,7 @@ export const ActorSchema = z.object({
   userId: SnowflakeSchema,
   displayName: z.string().min(1),
   avatarUrl: z.url().optional(),
+  /** Where the action came from (F11 history `via`). Optional: older stored snapshots lack it. */
+  origin: z.enum(ACTOR_ORIGINS).optional(),
 });
 export type Actor = z.infer<typeof ActorSchema>;
