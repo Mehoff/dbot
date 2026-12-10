@@ -15,7 +15,7 @@ mainly concern this app are F06 and F08–F11.
 F08–F11 are done. F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
 `loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
 server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
-pure `playerState` helpers). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
+pure `playerState` helpers; the now-playing card is a Solarized record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
 every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
 Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history`),

@@ -11,7 +11,6 @@ import {
   BottomNavigationAction,
   Box,
   Chip,
-  Grid,
   Paper,
   Stack,
   Tab,
@@ -96,8 +95,7 @@ function Player({
 
   const offline = !view.botOnline;
   const nowPlaying = (
-    <Stack spacing={2}>
-      <NowPlayingCard view={view} />
+    <NowPlayingCard view={view}>
       <TransportControls
         view={view}
         actions={actions}
@@ -110,7 +108,7 @@ function Player({
         }
       />
       <VolumeSlider view={view} run={run} />
-    </Stack>
+    </NowPlayingCard>
   );
   const queue = <QueueList view={view} run={run} />;
   const search = <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />;
@@ -170,17 +168,23 @@ function Player({
           </Paper>
         </>
       ) : (
-        <Grid container spacing={3}>
-          <Grid size={{ md: 5 }}>{nowPlaying}</Grid>
-          <Grid size={{ md: 7 }}>
-            <Tabs value={tab} onChange={(_, value: SideTab) => setTab(value)} sx={{ mb: 2 }}>
+        // The deck in the middle, the lists under it.
+        <Stack spacing={4} sx={{ alignItems: "center" }}>
+          <Box sx={{ width: "100%", maxWidth: 560 }}>{nowPlaying}</Box>
+          <Box sx={{ width: "100%", maxWidth: 760 }}>
+            <Tabs
+              value={tab}
+              onChange={(_, value: SideTab) => setTab(value)}
+              centered
+              sx={{ mb: 2 }}
+            >
               <Tab value="queue" label="Queue" icon={<LibraryMusicIcon />} iconPosition="start" />
               <Tab value="search" label="Search" icon={<SearchIcon />} iconPosition="start" />
               <Tab value="history" label="History" icon={<HistoryIcon />} iconPosition="start" />
             </Tabs>
             <Box>{tab === "queue" ? queue : tab === "search" ? search : history}</Box>
-          </Grid>
-        </Grid>
+          </Box>
+        </Stack>
       )}
 
       <VoiceChannelPicker

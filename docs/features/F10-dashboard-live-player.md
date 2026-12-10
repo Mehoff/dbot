@@ -52,8 +52,15 @@ notices. All of it is updated live over SSE.
 
 ### Layout
 
-Desktop: two columns (left: now playing + controls + volume; right: tabs **Queue** / **Search** / **History** (F11)).
-Mobile: single column with a bottom tab bar. When nothing is playing, show an empty state with search focused.
+Desktop: one centered column: the now-playing card (record deck + title, progress, controls, volume), then tabs
+**Queue** / **Search** / **History** (F11) under it. Mobile: single column with a bottom tab bar. When nothing is
+playing, the deck is empty and the card says so.
+
+Look (owner, 2026-12-10): Solarized palette for both schemes (`theme/theme.ts`). The now-playing card is a record
+deck (`Turntable.tsx`): the track's artwork is the vinyl record, spinning at 33⅓ rpm while playing (paused in place
+otherwise); the tonearm rests off the record and tracks inward with progress. A song change takes the old record off
+to the left and puts the next one on (only if there is one). The swap state is pure (`discSwap.ts`, tested).
+`prefers-reduced-motion` turns the motion off.
 
 ## Implementation steps
 
@@ -82,7 +89,7 @@ Mobile: single column with a bottom tab bar. When nothing is playing, show an em
 - **Links:** `parseYouTubeUrl` / `youTubeUrlShape` moved from the bot into `@hovorylka/shared`, so the board asks
   "Whole playlist or just this video?" with the very same rules (no mirrored copy).
 - **Queue:** `@dnd-kit/sortable` + `@tanstack/react-virtual` (owner, 2026-12-04) for every length, not just > 100.
-- Mobile: one column with a bottom navigation (Player / Queue / Search). Desktop: two columns, Queue / Search tabs.
+- Mobile: one column with a bottom navigation (Player / Queue / Search / History). Desktop: the deck centered, Queue / Search / History tabs under it.
 - The 403 criterion: the page shows the error, actions return `forbidden`, the SSE route answers 403 (all via
   `assertCanControl`, covered by `PlayerCommandService` tests).
 
