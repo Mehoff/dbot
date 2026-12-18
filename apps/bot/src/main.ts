@@ -121,7 +121,7 @@ export function buildApp(config: Config, logger: Logger): App {
     },
     playerLogger,
   );
-  const controller = new PlayerController(client, players, sources);
+  const controller = new PlayerController(client, players, sources, playerLogger);
   const idle = new IdleWatcher(
     (guildId, channelId) => {
       const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);

@@ -97,6 +97,9 @@ src/
 - youtubei.js runs YouTube's decipher script through our sandboxed `vm` evaluator (`InnertubeProvider`).
 - Stream clients are tried in `YOUTUBEI_CLIENTS` order. Only `VISIONOS` serves whole files without a PO token (2026-10).
   If playback breaks, try other clients or set `YOUTUBE_PO_TOKEN`, then fall back to `DISABLE_RESOLVERS=youtubei`.
+- yt-dlp's URLs answer 403 until `available_at` (~6s after the lookup): the resolver waits for it. Don't go back to `--get-url`.
+- Is YouTube blocking this IP? Look for `"reason":"bot_check"` in the logs (`youtubei client failed`, `Stream resolver failed`,
+  `Track metadata is restricted`). A bare HTTP 403 is a different problem.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
 - Cookies (F13, `YOUTUBE_COOKIES_PATH`) go to **yt-dlp only**, and only to retry an `age_restricted` failure (or when
   youtubei.js already said so, or the video is in the 1h age memo). youtubei.js is always anonymous. A cookie retry that

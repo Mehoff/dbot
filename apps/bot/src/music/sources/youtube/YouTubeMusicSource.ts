@@ -53,6 +53,15 @@ export class YouTubeMusicSource implements MusicSource {
     return this.withSession(async (yt) => {
       try {
         const info = await yt.getBasicInfo(videoId, { client: METADATA_CLIENT });
+        const status = info.playability_status;
+        if (status && status.status !== "OK") {
+          // Not fatal: another client or yt-dlp may still play it. A bot check shows up here first.
+          const message = status.reason || status.status;
+          this.logger.warn(
+            { sourceId: videoId, reason: classifyUnavailableReason(message), err: message },
+            "Track metadata is restricted",
+          );
+        }
         return trackFromBasicInfo(info.basic_info, videoId);
       } catch (error) {
         // youtubei.js throws for removed/unavailable videos instead of returning a status.

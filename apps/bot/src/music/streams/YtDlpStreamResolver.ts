@@ -1,6 +1,7 @@
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Logger } from "../../core/Logger.ts";
 import { Mutex } from "../../core/Mutex.ts";
 import { type ProcessRunner, readTail } from "../../core/ProcessRunner.ts";
@@ -109,15 +110,18 @@ export class YtDlpStreamResolver implements StreamResolver {
   ): Promise<ResolvedStream> {
     const result = await this.runner.run(
       this.options.path,
-      [...baseArgs(track), ...extraArgs, "--get-url", watchUrl(track)],
+      [...baseArgs(track), ...extraArgs, ...PRINT_STREAM, watchUrl(track)],
       { signal },
     );
     signal.throwIfAborted();
-    const url = result.stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line.startsWith("http"));
+    const lines = result.stdout.split(/\r?\n/).map((line) => line.trim());
+    const url = lines.find((line) => line.startsWith("http"));
     if (result.exitCode !== 0 || !url) throw errorFromStderr(result.stderr, result.exitCode);
+    const waitMs = Number(lines[0]) * 1_000 - this.now();
+    if (waitMs > 0) {
+      this.logger.debug({ sourceId: track.sourceId, waitMs }, "Waiting for the yt-dlp URL");
+      await delay(waitMs, undefined, { signal });
+    }
     const expiresAt = streamUrlExpiry(url);
     return expiresAt ? { kind: "url", url, expiresAt } : { kind: "url", url };
   }
@@ -179,6 +183,12 @@ export class YtDlpStreamResolver implements StreamResolver {
     this.ageRestricted.set(videoId, this.now() + AGE_MEMO_TTL_MS);
   }
 }
+
+/**
+ * `available_at` (epoch seconds, or "NA"), then the URL. YouTube answers 403 until that moment, about
+ * 6s after the lookup. yt-dlp's own downloads wait for it, but printing the URL doesn't.
+ */
+const PRINT_STREAM = ["--print", "%(available_at)s", "--print", "%(url)s"];
 
 function baseArgs(track: Track): string[] {
   return [

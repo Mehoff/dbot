@@ -73,6 +73,14 @@ export class YoutubeiStreamResolver implements StreamResolver {
   async resolveStream(track: Track, signal: AbortSignal): Promise<ResolvedStream> {
     const yt = await this.innertube.get();
     const errors: StreamUnavailableError[] = [];
+    // Logged per client: the chain only sees the most specific error, and none if a later client works.
+    const fail = (client: string, error: StreamUnavailableError) => {
+      errors.push(error);
+      this.logger.warn(
+        { client, sourceId: track.sourceId, reason: error.reason, err: error.message },
+        "youtubei client failed",
+      );
+    };
 
     for (const client of this.clients) {
       signal.throwIfAborted();
@@ -83,20 +91,23 @@ export class YoutubeiStreamResolver implements StreamResolver {
         const status = info.playability_status;
         if (status && status.status !== "OK") {
           const message = `${client}: ${status.reason || status.status}`;
-          errors.push(new StreamUnavailableError(classifyUnavailableReason(message), message));
+          fail(client, new StreamUnavailableError(classifyUnavailableReason(message), message));
           continue;
         }
 
         if (info.basic_info.is_live || track.isLive) {
           const hls = info.streaming_data?.hls_manifest_url;
           if (hls) return { kind: "url", url: hls };
-          errors.push(new StreamUnavailableError("live_unsupported", `${client}: no HLS manifest`));
+          fail(
+            client,
+            new StreamUnavailableError("live_unsupported", `${client}: no HLS manifest`),
+          );
           continue;
         }
 
         const format = pickAudioFormat(info.streaming_data?.adaptive_formats ?? []);
         if (!format) {
-          errors.push(new StreamUnavailableError("unknown", `${client}: no audio-only formats`));
+          fail(client, new StreamUnavailableError("unknown", `${client}: no audio-only formats`));
           continue;
         }
         const url = await format.decipher(yt.session.player);
@@ -110,7 +121,8 @@ export class YoutubeiStreamResolver implements StreamResolver {
       } catch (error) {
         if (signal.aborted) throw signal.reason;
         const unavailable = toStreamUnavailable(error);
-        errors.push(
+        fail(
+          client,
           new StreamUnavailableError(unavailable.reason, `${client}: ${unavailable.message}`, {
             cause: error,
           }),

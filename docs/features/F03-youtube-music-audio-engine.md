@@ -128,9 +128,9 @@ Classes:
   signature/`n` deciphering (`Platform.shim.eval`) and may need a **PO token** (via `bgutils-js`)
   depending on the client used. Check the youtubei.js docs/issues at implementation time and
   encapsulate all of it in this class.
-- `YtDlpStreamResolver`: `yt-dlp -f bestaudio[acodec=opus]/bestaudio --get-url <url>` (fast), or
+- `YtDlpStreamResolver`: `yt-dlp -f bestaudio[acodec=opus]/bestaudio --print available_at/url` (fast; waits until `available_at`, YouTube answers 403 before it), or
   pipe mode `-o -` if URL mode is blocked. Supports `--cookies` (`YOUTUBE_COOKIES_PATH`) for age-restricted content.
-- `StreamResolverChain`: tries resolvers in order with a per-resolver timeout (8s), records which
+- `StreamResolverChain`: tries resolvers in order with a per-resolver timeout (25s), records which
   one succeeded (metrics/logs), and remembers per-video failures for a few minutes so the broken
   resolver isn't retried for the same video. Throws a typed `StreamUnavailableError` (reasons:
   `age_restricted`, `region_blocked`, `private`, `removed`, `live_unsupported`, `unknown`).

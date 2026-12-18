@@ -1,5 +1,6 @@
 import { type Actor, type LoopMode, MAX_VOLUME, type PlayerSnapshot } from "@hovorylka/shared";
 import type { Client, Guild } from "discord.js";
+import type { Logger } from "../core/Logger.ts";
 import { err, ok, type Result } from "../core/Result.ts";
 import type { PlaylistChoice, UrlShape } from "../music/sources/MusicSource.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
@@ -55,6 +56,7 @@ export class PlayerController {
     private readonly client: Client,
     private readonly players: GuildPlayerManager,
     private readonly sources: MusicSourceRegistry,
+    private readonly logger: Logger,
   ) {}
 
   /** Any guild member may do anything for now. A DJ-role policy goes here, and only here. */
@@ -221,7 +223,10 @@ export class PlayerController {
       const tracks = resolved.kind === "playlist" ? resolved.tracks : [resolved.track];
       return tracks.length > 0 ? ok(tracks) : err(playerError("no_results"));
     } catch (error) {
-      if (error instanceof StreamUnavailableError) return err(playerError(error.reason));
+      if (error instanceof StreamUnavailableError) {
+        this.logger.warn({ reason: error.reason, err: error.message }, "Track lookup failed");
+        return err(playerError(error.reason));
+      }
       throw error;
     }
   }

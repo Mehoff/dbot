@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { pickAudioFormat, probeRange, streamUrlExpiry } from "./YoutubeiStreamResolver.ts";
+import pino from "pino";
+import { InnertubeProvider } from "../sources/youtube/InnertubeProvider.ts";
+import type { Track } from "../Track.ts";
+import {
+  pickAudioFormat,
+  probeRange,
+  streamUrlExpiry,
+  YoutubeiStreamResolver,
+} from "./YoutubeiStreamResolver.ts";
 
 test("probeRange asks for the last KB (where PO-token enforcement shows up)", () => {
   expect(probeRange(3_445_462)).toBe("bytes=3444438-3445461");
@@ -38,4 +46,52 @@ test("streamUrlExpiry reads the googlevideo expire param", () => {
     1_792_637_758_000,
   );
   expect(streamUrlExpiry("https://example.com/manifest.m3u8")).toBeUndefined();
+});
+
+test("logs every failed client with its reason, even when a later client works", async () => {
+  const lines: Record<string, unknown>[] = [];
+  const logger = pino({ level: "warn" }, { write: (line) => lines.push(JSON.parse(line)) });
+  const bodies: Record<string, unknown> = {
+    BLOCKED: {
+      playability_status: {
+        status: "LOGIN_REQUIRED",
+        reason: "Sign in to confirm you’re not a bot",
+      },
+      basic_info: {},
+    },
+    WORKING: {
+      playability_status: { status: "OK" },
+      basic_info: { is_live: true },
+      streaming_data: { hls_manifest_url: "https://example.com/live.m3u8" },
+    },
+  };
+  class FakeInnertube extends InnertubeProvider {
+    override get(): ReturnType<InnertubeProvider["get"]> {
+      const session = {
+        getBasicInfo: async (_id: string, { client }: { client: string }) => bodies[client],
+      };
+      // Only getBasicInfo is used before a live stream is returned.
+      return Promise.resolve(session as unknown as Awaited<ReturnType<InnertubeProvider["get"]>>);
+    }
+  }
+  const resolver = new YoutubeiStreamResolver(
+    new FakeInnertube({}, logger),
+    ["BLOCKED", "WORKING"],
+    logger,
+  );
+  const track: Track = {
+    source: "youtube",
+    sourceId: "abc",
+    title: "t",
+    artists: [],
+    durationMs: null,
+    url: "https://example.com",
+    isLive: true,
+  };
+
+  const stream = await resolver.resolveStream(track, new AbortController().signal);
+
+  expect(stream).toEqual({ kind: "url", url: "https://example.com/live.m3u8" });
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatchObject({ client: "BLOCKED", sourceId: "abc", reason: "bot_check" });
 });

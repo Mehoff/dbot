@@ -62,7 +62,7 @@ class FakeYtDlp implements ProcessRunner {
   }
 }
 
-const ok: RunResult = { exitCode: 0, stdout: "https://rr1.googlevideo.com/x\n", stderr: "" };
+const ok: RunResult = { exitCode: 0, stdout: "NA\nhttps://rr1.googlevideo.com/x\n", stderr: "" };
 const fail = (stderr: string): RunResult => ({ exitCode: 1, stdout: "", stderr });
 /** The failure reason, or null if it resolved or threw something else. */
 async function reasonOf(resolving: Promise<unknown>): Promise<string | null> {
@@ -93,6 +93,14 @@ function resolver(
     pino({ level: "silent" }),
   );
 }
+
+test("a URL is handed over only once YouTube starts serving it", async () => {
+  const availableAt = Math.ceil(Date.now() / 1_000) + 1;
+  const runner = new FakeYtDlp(() => ({ ...ok, stdout: `${availableAt}\n${ok.stdout}` }));
+  const stream = await resolver(runner).resolveStream(track, never);
+  expect(stream).toEqual({ kind: "url", url: "https://rr1.googlevideo.com/x" });
+  expect(Date.now()).toBeGreaterThanOrEqual(availableAt * 1_000 - 5);
+});
 
 describe("YtDlpStreamResolver cookies (F13)", () => {
   test("a normal track runs without cookies", async () => {

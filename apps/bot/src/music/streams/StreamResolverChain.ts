@@ -22,6 +22,8 @@ export interface ChainResult {
   resolver: string;
 }
 
+/** yt-dlp needs 4–5s on a fast laptop and much longer on a small VPS. Too low hides its real error. */
+const ATTEMPT_TIMEOUT_MS = 25_000;
 const MAX_MEMO_ENTRIES = 1_000;
 
 /**
@@ -40,7 +42,7 @@ export class StreamResolverChain {
     private readonly logger: Logger,
     options: ChainOptions = {},
   ) {
-    this.timeoutMs = options.timeoutMs ?? 8_000;
+    this.timeoutMs = options.timeoutMs ?? ATTEMPT_TIMEOUT_MS;
     this.failureTtlMs = options.failureTtlMs ?? 5 * 60_000;
     this.now = options.now ?? Date.now;
   }
