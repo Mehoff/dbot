@@ -51,4 +51,12 @@ describe("buildFfmpegArgs", () => {
     expect(args[args.indexOf("-user_agent") + 1]).toBe("UA/1");
     expect(args[args.indexOf("-headers") + 1]).toBe("Referer: r\r\n");
   });
+
+  test("reads a URL through the proxy, as an input option", () => {
+    const args = buildFfmpegArgs({
+      input: { kind: "url", url: "https://x/a", proxyUrl: "http://warp:1080" },
+    });
+    expect(args[args.indexOf("-http_proxy") + 1]).toBe("http://warp:1080");
+    expect(args.indexOf("-http_proxy")).toBeLessThan(args.indexOf("-i"));
+  });
 });

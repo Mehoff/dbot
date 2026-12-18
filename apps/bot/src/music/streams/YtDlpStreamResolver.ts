@@ -20,6 +20,7 @@ export interface YtDlpOptions {
   mode: "url" | "pipe";
   /** Netscape cookies.txt of a separate, age-verified account. Used only for age-restricted videos. */
   cookiesPath?: string | undefined;
+  proxyUrl?: string | undefined;
   now?: () => number;
   /** Where pipe mode puts its per-process copy of the cookies. Default: the OS temp dir. */
   tempDir?: string;
@@ -110,7 +111,7 @@ export class YtDlpStreamResolver implements StreamResolver {
   ): Promise<ResolvedStream> {
     const result = await this.runner.run(
       this.options.path,
-      [...baseArgs(track), ...extraArgs, ...PRINT_STREAM, watchUrl(track)],
+      [...baseArgs(track), ...this.proxyArgs, ...extraArgs, ...PRINT_STREAM, watchUrl(track)],
       { signal },
     );
     signal.throwIfAborted();
@@ -123,7 +124,8 @@ export class YtDlpStreamResolver implements StreamResolver {
       await delay(waitMs, undefined, { signal });
     }
     const expiresAt = streamUrlExpiry(url);
-    return expiresAt ? { kind: "url", url, expiresAt } : { kind: "url", url };
+    const { proxyUrl } = this.options;
+    return { kind: "url", url, proxyUrl, ...(expiresAt ? { expiresAt } : {}) };
   }
 
   private async pipe(track: Track, cookiesPath: string | null): Promise<ResolvedStream> {
@@ -139,7 +141,7 @@ export class YtDlpStreamResolver implements StreamResolver {
     }
     const proc = this.runner.spawn(
       this.options.path,
-      [...baseArgs(track), ...cookieArgs, "-o", "-", watchUrl(track)],
+      [...baseArgs(track), ...this.proxyArgs, ...cookieArgs, "-o", "-", watchUrl(track)],
       { stderr: "pipe" },
     );
     const stderr = proc.stderr ? readTail(proc.stderr) : Promise.resolve("");
@@ -164,6 +166,10 @@ export class YtDlpStreamResolver implements StreamResolver {
         }
       },
     };
+  }
+
+  private get proxyArgs(): string[] {
+    return this.options.proxyUrl ? ["--proxy", this.options.proxyUrl] : [];
   }
 
   private isAgeRestricted(videoId: string): boolean {

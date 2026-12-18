@@ -22,7 +22,7 @@ data "aws_caller_identity" "current" {}
 # --- Images ---
 
 resource "aws_ecr_repository" "app" {
-  for_each     = toset(["hovorylka-bot", "hovorylka-board"])
+  for_each     = toset(["hovorylka-bot", "hovorylka-board", "hovorylka-warp"])
   name         = each.key
   force_delete = true
 }
@@ -131,8 +131,7 @@ resource "aws_instance" "server" {
   tags = { Name = "hovorylka" }
 }
 
-# Its own resource, so the address survives a server replacement. To try another IP after YouTube
-# bot checks: terraform apply -replace=aws_eip.server (then update the DNS record).
+# Its own resource, so the address survives a server replacement.
 resource "aws_eip" "server" {
   domain = "vpc"
 }

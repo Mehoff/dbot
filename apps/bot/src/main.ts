@@ -96,6 +96,7 @@ export function buildApp(config: Config, logger: Logger): App {
         path: config.audio.ytDlpPath,
         mode: config.audio.ytDlpMode,
         cookiesPath: config.youtube.cookiesPath,
+        proxyUrl: config.youtube.proxyUrl,
       },
       musicLogger,
     ),

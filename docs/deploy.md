@@ -64,16 +64,22 @@ scripts/dc.sh exec -T postgres pg_restore -U hovorylka -d hovorylka --clean --if
 scripts/dc.sh start bot board
 ```
 
-## Is YouTube blocking the server's IP?
+## YouTube and the server's IP
+
+YouTube answers AWS addresses with "Sign in to confirm you're not a bot" (2026-12-18: 4 addresses in `eu-north-1`, 5 of 6 videos
+refused on each). So all YouTube traffic goes through the `warp` service (Cloudflare WARP, an HTTP proxy inside the compose
+network). Everything else, including Discord voice, connects directly.
 
 ```bash
 scripts/dc.sh logs bot | grep -E 'bot_check|client failed|resolver failed|metadata is restricted'
+scripts/dc.sh exec warp warp-cli --accept-tos status
 ```
 
-- `"reason":"bot_check"`: YouTube asks to "confirm you're not a bot". If only one client is hit and tracks play, nothing to do.
+- `"reason":"bot_check"` from every resolver: the WARP address is blocked too. Get another one with a new registration:
+  `scripts/dc.sh exec warp warp-cli --accept-tos registration delete`, then `scripts/dc.sh restart warp`.
+- If that stops helping, set `YOUTUBE_PROXY_URL` in `.env.prod` to another HTTP proxy (e.g. a device at home over Tailscale) and
+  run `scripts/dc.sh up -d`. A new Elastic IP or a PO token is unlikely to help.
 - `"resolver":"youtubei"` fails but `yt-dlp` resolves: music plays, only with a slower start.
-- Both fail with `bot_check`: try another address (`terraform apply -replace=aws_eip.server`, then update the DNS record),
-  then a PO token (`YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`). Cookies (F13) don't help here.
 - A failed resolver is skipped for the same video for 5 minutes. Test with another video or restart the bot.
 
 ## Removing everything

@@ -14,7 +14,7 @@ persistent data, automatic DB migrations, and a way to update yt-dlp without reb
 - Postgres and Redis are not exposed on the host network. Only Caddy publishes 80/443.
 
 - Server: AWS EC2 `t4g.small` (ARM64, Ubuntu 24.04) with an Elastic IP, described in Terraform (`infra/`, local state).
-- A push to `main` runs the checks, builds both images on an ARM runner, pushes them to ECR and deploys through SSM.
+- A push to `main` runs the checks, builds the images on an ARM runner, pushes them to ECR and deploys through SSM.
   GitHub gets into AWS with OIDC (no stored keys), and the server has no SSH.
 
 ## Design
@@ -27,6 +27,8 @@ The runbook is [`docs/deploy.md`](../deploy.md).
   journal as drizzle-kit, which stays a dev dependency).
 - **`docker-compose.prod.yml`**: each service gets only the variables it needs from `.env.prod`. Only Caddy publishes ports.
   `./secrets` is mounted writable for the cookies (F13).
+- **YouTube egress**: AWS addresses are bot-checked, so the bot reaches YouTube through the `warp` service (`docker/warp/`,
+  Cloudflare WARP in proxy mode) via `YOUTUBE_PROXY_URL`. HTTP, not SOCKS: ffmpeg and Bun's `fetch` don't speak SOCKS.
 - **Caddy** doesn't compress: Next does, and SSE must stay unbuffered.
 - **Backups**: the `backup` service dumps Postgres daily into `./backups` and keeps 7 days (on the same disk).
 - **Deploy**: `scripts/ssm-deploy.sh` (in GitHub Actions) sends the compose files to the server and runs `scripts/deploy.sh`: pull,

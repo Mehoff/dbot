@@ -72,6 +72,7 @@ export class YoutubeiStreamResolver implements StreamResolver {
 
   async resolveStream(track: Track, signal: AbortSignal): Promise<ResolvedStream> {
     const yt = await this.innertube.get();
+    const { proxyUrl } = this.innertube;
     const errors: StreamUnavailableError[] = [];
     // Logged per client: the chain only sees the most specific error, and none if a later client works.
     const fail = (client: string, error: StreamUnavailableError) => {
@@ -97,7 +98,7 @@ export class YoutubeiStreamResolver implements StreamResolver {
 
         if (info.basic_info.is_live || track.isLive) {
           const hls = info.streaming_data?.hls_manifest_url;
-          if (hls) return { kind: "url", url: hls };
+          if (hls) return { kind: "url", url: hls, proxyUrl };
           fail(
             client,
             new StreamUnavailableError("live_unsupported", `${client}: no HLS manifest`),
@@ -117,7 +118,7 @@ export class YoutubeiStreamResolver implements StreamResolver {
           "youtubei URL ok",
         );
         const expiresAt = streamUrlExpiry(url);
-        return expiresAt ? { kind: "url", url, expiresAt } : { kind: "url", url };
+        return { kind: "url", url, proxyUrl, ...(expiresAt ? { expiresAt } : {}) };
       } catch (error) {
         if (signal.aborted) throw signal.reason;
         const unavailable = toStreamUnavailable(error);
@@ -137,7 +138,7 @@ export class YoutubeiStreamResolver implements StreamResolver {
     contentLength: number | undefined,
     signal: AbortSignal,
   ): Promise<void> {
-    const response = await fetch(url, {
+    const response = await this.innertube.fetch(url, {
       headers: { Range: probeRange(contentLength) },
       signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]),
     });

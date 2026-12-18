@@ -2,7 +2,7 @@ export const PCM_SAMPLE_RATE = 48_000;
 export const PCM_CHANNELS = 2;
 
 export type FfmpegInput =
-  | { kind: "url"; url: string; headers?: Record<string, string> }
+  | { kind: "url"; url: string; headers?: Record<string, string>; proxyUrl?: string | undefined }
   | { kind: "pipe" };
 
 export interface FfmpegArgsOptions {
@@ -22,6 +22,7 @@ export function buildFfmpegArgs({ input, startAtMs = 0 }: FfmpegArgsOptions): st
         ...["-reconnect_delay_max", "5"],
       );
     }
+    if (input.proxyUrl) args.push("-http_proxy", input.proxyUrl);
     const { "User-Agent": userAgent, ...headers } = input.headers ?? {};
     if (userAgent) args.push("-user_agent", userAgent);
     const headerLines = Object.entries(headers).map(([name, value]) => `${name}: ${value}\r\n`);

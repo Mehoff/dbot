@@ -1,10 +1,12 @@
 import vm from "node:vm";
 import { Innertube, Log, Platform, UniversalCache } from "youtubei.js";
 import type { Logger } from "../../../core/Logger.ts";
+import { proxyFetch } from "../../../core/proxyFetch.ts";
 
 export interface InnertubeOptions {
   poToken?: string | undefined;
   visitorData?: string | undefined;
+  proxyUrl?: string | undefined;
 }
 
 const EVAL_TIMEOUT_MS = 2_000;
@@ -30,11 +32,16 @@ function installSandboxedEvaluator(): void {
  */
 export class InnertubeProvider {
   private instance: Promise<Innertube> | null = null;
+  /** Stream URLs are bound to the IP that asked for them, so their readers need the same proxy. */
+  readonly proxyUrl: string | undefined;
+  readonly fetch: typeof fetch;
 
   constructor(
     private readonly options: InnertubeOptions,
     private readonly logger: Logger,
   ) {
+    this.proxyUrl = options.proxyUrl;
+    this.fetch = proxyFetch(options.proxyUrl);
     installSandboxedEvaluator();
     // Its parser logs full stack traces for every unknown node type; that's noise for us.
     Log.setLevel(Log.Level.ERROR);
@@ -58,6 +65,7 @@ export class InnertubeProvider {
     const innertube = await Innertube.create({
       cache: new UniversalCache(false),
       retrieve_player: true,
+      fetch: this.fetch,
       ...(this.options.poToken ? { po_token: this.options.poToken } : {}),
       ...(this.options.visitorData ? { visitor_data: this.options.visitorData } : {}),
     });
@@ -65,6 +73,7 @@ export class InnertubeProvider {
       {
         playerId: innertube.session.player?.player_id,
         poToken: Boolean(this.options.poToken),
+        proxy: Boolean(this.proxyUrl),
         ms: Math.round(performance.now() - started),
       },
       "youtubei.js session ready",

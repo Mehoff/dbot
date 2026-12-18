@@ -42,6 +42,8 @@ const EnvSchema = z.object({
   YOUTUBE_COOKIES_PATH: optional(z.string().min(1)),
   YOUTUBE_PO_TOKEN: optional(z.string().min(1)),
   YOUTUBE_VISITOR_DATA: optional(z.string().min(1)),
+  /** HTTP proxy for all YouTube traffic, for servers whose own IP is bot-checked. Not SOCKS: ffmpeg and Bun can't. */
+  YOUTUBE_PROXY_URL: optional(z.url({ protocol: /^http$/ })),
   /** youtubei.js clients tried in order for streams (see YoutubeiStreamResolver for why these). */
   YOUTUBEI_CLIENTS: csv(["VISIONOS", "ANDROID_VR"]),
   /** e.g. "youtubei" to force the yt-dlp fallback while testing. */
@@ -84,6 +86,7 @@ export class Config {
     readonly cookiesPath: string | undefined;
     readonly poToken: string | undefined;
     readonly visitorData: string | undefined;
+    readonly proxyUrl: string | undefined;
     readonly clients: readonly string[];
     readonly maxPlaylistTracks: number;
   };
@@ -115,6 +118,7 @@ export class Config {
       cookiesPath: env.YOUTUBE_COOKIES_PATH,
       poToken: env.YOUTUBE_PO_TOKEN,
       visitorData: env.YOUTUBE_VISITOR_DATA,
+      proxyUrl: env.YOUTUBE_PROXY_URL,
       clients: env.YOUTUBEI_CLIENTS,
       maxPlaylistTracks: env.MAX_PLAYLIST_TRACKS,
     };

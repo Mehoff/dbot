@@ -7,6 +7,8 @@ export type ResolvedStream =
       kind: "url";
       url: string;
       headers?: Record<string, string>;
+      /** HTTP proxy the URL must be read through. */
+      proxyUrl?: string | undefined;
       /** Epoch ms, when the resolver knows it (googlevideo `expire` param). */
       expiresAt?: number;
     }

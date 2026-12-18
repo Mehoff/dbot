@@ -102,6 +102,19 @@ test("a URL is handed over only once YouTube starts serving it", async () => {
   expect(Date.now()).toBeGreaterThanOrEqual(availableAt * 1_000 - 5);
 });
 
+test("the proxy is used for the lookup and handed over with the URL", async () => {
+  const proxyUrl = "http://warp:1080";
+  const runner = new FakeYtDlp(() => ok);
+  const ytDlp = new YtDlpStreamResolver(
+    runner,
+    { path: "yt-dlp", mode: "url", proxyUrl },
+    pino({ level: "silent" }),
+  );
+  const stream = await ytDlp.resolveStream(track, never);
+  expect(runner.runs[0]?.join(" ")).toContain(`--proxy ${proxyUrl}`);
+  expect(stream).toMatchObject({ kind: "url", proxyUrl });
+});
+
 describe("YtDlpStreamResolver cookies (F13)", () => {
   test("a normal track runs without cookies", async () => {
     const runner = new FakeYtDlp(() => ok);

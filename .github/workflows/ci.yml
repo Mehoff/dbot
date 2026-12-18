@@ -32,7 +32,10 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        app: [bot, board]
+        include:
+          - { app: bot, dockerfile: apps/bot/Dockerfile }
+          - { app: board, dockerfile: apps/board/Dockerfile }
+          - { app: warp, dockerfile: docker/warp/Dockerfile }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -45,7 +48,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ matrix.dockerfile }}
           push: true
           # One manifest per image, so the ECR lifecycle rule counts deploys.
           provenance: false

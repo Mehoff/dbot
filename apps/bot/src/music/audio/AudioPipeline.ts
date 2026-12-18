@@ -192,7 +192,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
       buildFfmpegArgs({
         input:
           stream.kind === "url"
-            ? { kind: "url", url: stream.url, headers: stream.headers }
+            ? { kind: "url", url: stream.url, headers: stream.headers, proxyUrl: stream.proxyUrl }
             : { kind: "pipe" },
         startAtMs,
       }),

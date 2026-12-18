@@ -98,6 +98,8 @@ src/
 - Stream clients are tried in `YOUTUBEI_CLIENTS` order. Only `VISIONOS` serves whole files without a PO token (2026-10).
   If playback breaks, try other clients or set `YOUTUBE_PO_TOKEN`, then fall back to `DISABLE_RESOLVERS=youtubei`.
 - yt-dlp's URLs answer 403 until `available_at` (~6s after the lookup): the resolver waits for it. Don't go back to `--get-url`.
+- `YOUTUBE_PROXY_URL` (HTTP only) must cover every YouTube request: use `InnertubeProvider.fetch`, yt-dlp `--proxy`, and `proxyUrl` on
+  the resolved stream for ffmpeg. URLs are bound to the IP that asked, so one direct request breaks playback. Production uses WARP (F12).
 - Is YouTube blocking this IP? Look for `"reason":"bot_check"` in the logs (`youtubei client failed`, `Stream resolver failed`,
   `Track metadata is restricted`). A bare HTTP 403 is a different problem.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
@@ -156,6 +158,6 @@ See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (option
 `REDIS_URL`, `DATABASE_URL` (optional, F11 history), `YOUTUBE_COOKIES_PATH` (optional, F13: yt-dlp, age-restricted only), PO token settings (optional, F03),
 `IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`. `BOARD_URL` (optional, F07: the panel's "Open dashboard" button).
 As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
-`YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBEI_CLIENTS`,
+`YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBE_PROXY_URL`, `YOUTUBEI_CLIENTS`,
 `DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. F04 added `DEFAULT_VOLUME` (0–150), `MAX_QUEUE_SIZE`,
 `IDLE_TIMEOUT_SECONDS` and `ALONE_TIMEOUT_SECONDS` (`config.player`). Redis must be running (`bun run dev:infra`): startup fails without it.

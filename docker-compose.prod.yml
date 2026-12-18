@@ -73,14 +73,28 @@ services:
       YOUTUBE_VISITOR_DATA:
       YOUTUBEI_CLIENTS:
       DISABLE_RESOLVERS:
+      # YouTube bot-checks AWS addresses. An empty value in .env.prod connects directly.
+      YOUTUBE_PROXY_URL: ${YOUTUBE_PROXY_URL-http://warp:1080}
     volumes:
       # Writable: yt-dlp saves refreshed cookies back (F13).
       - ./secrets:/secrets
     depends_on:
+      # Not "healthy": without WARP the bot can't play, but everything else in it works.
+      warp:
+        condition: service_started
       redis:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+
+  # Cloudflare WARP as an HTTP proxy, reachable only from this compose network.
+  warp:
+    <<: *service
+    image: ${REGISTRY:?}/hovorylka-warp:${IMAGE_TAG:?}
+    init: true
+    volumes:
+      # The WARP registration.
+      - warp_data:/var/lib/cloudflare-warp
 
   board:
     <<: *service
@@ -136,3 +150,4 @@ volumes:
   redisdata:
   caddy_data:
   caddy_config:
+  warp_data:
