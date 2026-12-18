@@ -1,0 +1,6 @@
+# No `encode`: Next compresses its own responses, and SSE must not be compressed or buffered.
+{$BOARD_DOMAIN} {
+	reverse_proxy board:3000 {
+		flush_interval -1
+	}
+}

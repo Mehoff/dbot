@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+secrets
+infra
+docs
+**/*.log

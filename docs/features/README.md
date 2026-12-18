@@ -29,7 +29,7 @@ The architecture must not block any of these.
 | [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Implemented (live check pending) |
 | [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Implemented (live check pending) |
 | [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Implemented (live check pending) |
-| [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Planned                          |
+| [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Implemented (live check pending) |
 | [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Implemented (live check pending) |
 | [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |
 | [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Implemented (live check pending) |

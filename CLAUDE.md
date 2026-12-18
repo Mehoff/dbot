@@ -21,6 +21,8 @@ hovorylka/
 ├─ docs/features/   # end-to-end feature specs (read these before implementing anything)
 ├─ docker-compose.yml        # dev: postgres + redis
 ├─ docker-compose.prod.yml   # prod: postgres + redis + bot + board + caddy (F12)
+├─ infra/                    # Terraform: the AWS server, ECR, GitHub deploy role, budget (F12)
+├─ scripts/                  # production: deploy, compose wrapper, backups (docs/deploy.md)
 ├─ tsconfig.base.json        # strict base every package extends
 ├─ biome.json                # lint + format for the whole repo
 ├─ code-style.md             # code rules every change follows
@@ -79,7 +81,7 @@ MUI 9, zod 4, Drizzle ORM 0.45, Biome 2.6.
 | Dashboard    | Next.js App Router, RSC, MUI (latest), TanStack Query, zod. Live updates over SSE                                                                      |
 | Auth         | Better Auth + Discord OAuth (`identify`, `guilds`), Drizzle adapter, Postgres                                                                          |
 | Permissions  | Deliberately simple: **any member of a guild can control the bot in that guild** (Discord and dashboard)                                               |
-| Deploy       | Single VPS, everything in docker compose, Caddy for TLS                                                                                                |
+| Deploy       | Single VPS (AWS EC2, ARM), everything in docker compose, Caddy for TLS. Push to `main` → GitHub Actions → ECR → SSM ([runbook](docs/deploy.md))        |
 
 ## Conventions
 

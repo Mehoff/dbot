@@ -42,3 +42,10 @@ secrets/
 # misc
 *.pem
 .vercel
+
+# terraform (state and tfvars hold account details)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
