@@ -52,6 +52,12 @@ export class PlaybackError extends Error {
 /** A track ending more than this before its duration counts as a stream failure. */
 const EARLY_END_TOLERANCE_MS = 5_000;
 const FFMPEG_EXIT_WAIT_MS = 1_500;
+/**
+ * How many 20ms frames a live stream may stall (10s, played as silence) before the player gives up.
+ * The library's default is 5 (100ms), but googlevideo sends some videos in bursts with 300–900ms
+ * gaps. Longer than ffmpeg's 5s reconnect delay. A stream that ends doesn't wait for this.
+ */
+const MAX_MISSED_FRAMES = 500;
 
 interface Playing {
   track: Track;
@@ -84,7 +90,10 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
   constructor(private readonly deps: AudioPipelineDeps) {
     super();
     this.player = createAudioPlayer({
-      behaviors: { noSubscriber: deps.noSubscriber ?? NoSubscriberBehavior.Pause },
+      behaviors: {
+        noSubscriber: deps.noSubscriber ?? NoSubscriberBehavior.Pause,
+        maxMissedFrames: MAX_MISSED_FRAMES,
+      },
     });
     this.player.on("stateChange", (from, to) => {
       if (to.status === AudioPlayerStatus.Playing && from.status === AudioPlayerStatus.Buffering) {

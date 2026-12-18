@@ -102,6 +102,8 @@ src/
   the resolved stream for ffmpeg. URLs are bound to the IP that asked, so one direct request breaks playback. Production uses WARP (F12).
 - Is YouTube blocking this IP? Look for `"reason":"bot_check"` in the logs (`youtubei client failed`, `Stream resolver failed`,
   `Track metadata is restricted`). A bare HTTP 403 is a different problem.
+- YouTube sends some videos in bursts with sub-second gaps (seen on `2bZQOXiWsy4`). `AudioPipeline` raises `maxMissedFrames` for that:
+  with the library's default a 100ms gap ends the track, and ffmpeg's log says `Broken pipe`.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
 - Cookies (F13, `YOUTUBE_COOKIES_PATH`) go to **yt-dlp only**, and only to retry an `age_restricted` failure (or when
   youtubei.js already said so, or the video is in the 1h age memo). youtubei.js is always anonymous. A cookie retry that

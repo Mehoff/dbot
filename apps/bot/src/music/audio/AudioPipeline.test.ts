@@ -30,14 +30,18 @@ interface FakeProcess {
   handle: ChildProcessHandle;
 }
 
-/** Each spawn plays the next scripted "ffmpeg run": N ms of silence, then exit with `code`. */
+/**
+ * Each spawn plays the next scripted "ffmpeg run": N ms of silence, then exit with `code`.
+ * `stallMs` pauses the output halfway.
+ */
 class FakeFfmpeg implements ProcessRunner {
   readonly spawned: FakeProcess[] = [];
-  constructor(private readonly script: { ms: number; code: number }[]) {}
+  constructor(private readonly script: { ms: number; code: number; stallMs?: number }[]) {}
 
   spawn(_command: string, args: string[]): ChildProcessHandle {
     const run = this.script[this.spawned.length] ?? { ms: 0, code: 0 };
     let frames = Math.round(run.ms / 20);
+    const stallAt = Math.floor(frames / 2);
     let resolveExit: (code: number) => void = () => {};
     let hasExited = false;
     const exited = new Promise<number>((resolve) => {
@@ -52,11 +56,14 @@ class FakeFfmpeg implements ProcessRunner {
       start: (c) => {
         streamController = c;
       },
-      pull: (c) => {
+      pull: async (c) => {
+        if (run.stallMs && frames === stallAt) await Bun.sleep(run.stallMs);
         if (frames-- > 0) return c.enqueue(new Uint8Array(FRAME_BYTES));
         c.close();
         resolveExit(run.code);
       },
+      // Like the real one: EPIPE when the player closes the pipe early.
+      cancel: () => resolveExit(224),
     });
     const proc: FakeProcess = {
       args,
@@ -124,6 +131,16 @@ describe("AudioPipeline", () => {
     expect(events).toEqual(["start", "end:finished"]);
     expect(ffmpeg.allExited()).toBe(true);
     expect(audio.track).toBeNull();
+  });
+
+  test("a stall in the middle of the stream doesn't end the track", async () => {
+    const ffmpeg = new FakeFfmpeg([{ ms: 400, code: 0, stallMs: 700 }]);
+    const { audio, events, ended } = pipeline(ffmpeg);
+    const done = ended();
+    await audio.play(track(400));
+    expect(await done).toBe("finished");
+    expect(ffmpeg.spawned).toHaveLength(1);
+    expect(events).toEqual(["start", "end:finished"]);
   });
 
   test("an early end retries once from the current position", async () => {
