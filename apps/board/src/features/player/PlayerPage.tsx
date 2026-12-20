@@ -1,5 +1,6 @@
 "use client";
 
+import ErrorIcon from "@mui/icons-material/ErrorOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import LibraryMusicIcon from "@mui/icons-material/LibraryMusic";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
@@ -19,7 +20,8 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
+import { ErrorList } from "../errors/ErrorList";
 import { HistoryList } from "../history/HistoryList";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { isInVoice, type PlayerView } from "./playerState";
@@ -32,8 +34,8 @@ import { usePlayerStream } from "./usePlayerStream";
 import { VoiceChannelPicker } from "./VoiceChannelPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
-type Panel = "player" | "queue" | "search" | "history";
-type SideTab = "queue" | "search" | "history";
+type SideTab = "queue" | "search" | "history" | "errors";
+type Panel = "player" | SideTab;
 
 export function PlayerPage(props: { guildId: string; initial: PlayerView; initialTab?: SideTab }) {
   return (
@@ -110,16 +112,19 @@ function Player({
       <VolumeSlider view={view} run={run} />
     </NowPlayingCard>
   );
-  const queue = <QueueList view={view} run={run} />;
-  const search = <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />;
-  const history = (
-    <HistoryList
-      guildId={guildId}
-      currentItemId={view.snapshot?.current?.id ?? null}
-      disabled={offline}
-      onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
-    />
-  );
+  const lists: Record<SideTab, ReactNode> = {
+    queue: <QueueList view={view} run={run} />,
+    search: <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />,
+    history: (
+      <HistoryList
+        guildId={guildId}
+        currentItemId={view.snapshot?.current?.id ?? null}
+        disabled={offline}
+        onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
+      />
+    ),
+    errors: <ErrorList guildId={guildId} lastErrorAt={view.snapshot?.lastError?.at ?? null} />,
+  };
 
   return (
     <Stack spacing={2} sx={{ pb: mobile ? 8 : 0 }}>
@@ -150,10 +155,7 @@ function Player({
 
       {mobile ? (
         <>
-          {panel === "player" && nowPlaying}
-          {panel === "queue" && queue}
-          {panel === "search" && search}
-          {panel === "history" && history}
+          {panel === "player" ? nowPlaying : lists[panel]}
           <Paper sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 2 }} elevation={3}>
             <BottomNavigation
               value={panel}
@@ -164,6 +166,7 @@ function Player({
               <BottomNavigationAction value="queue" label="Queue" icon={<QueueMusicIcon />} />
               <BottomNavigationAction value="search" label="Search" icon={<SearchIcon />} />
               <BottomNavigationAction value="history" label="History" icon={<HistoryIcon />} />
+              <BottomNavigationAction value="errors" label="Errors" icon={<ErrorIcon />} />
             </BottomNavigation>
           </Paper>
         </>
@@ -181,8 +184,9 @@ function Player({
               <Tab value="queue" label="Queue" icon={<LibraryMusicIcon />} iconPosition="start" />
               <Tab value="search" label="Search" icon={<SearchIcon />} iconPosition="start" />
               <Tab value="history" label="History" icon={<HistoryIcon />} iconPosition="start" />
+              <Tab value="errors" label="Errors" icon={<ErrorIcon />} iconPosition="start" />
             </Tabs>
-            <Box>{tab === "queue" ? queue : tab === "search" ? search : history}</Box>
+            <Box>{lists[tab]}</Box>
           </Box>
         </Stack>
       )}

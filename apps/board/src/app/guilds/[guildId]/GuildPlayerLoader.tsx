@@ -4,13 +4,13 @@ import { requireSession, withDiscordLogin } from "@/server/auth/session";
 import { ForbiddenError } from "@/server/errors";
 import { services } from "@/server/services";
 
-/** Shared by `/guilds/[guildId]` and `/guilds/[guildId]/history`: access check + initial state. */
+/** Shared by `/guilds/[guildId]` and its `/history` and `/errors`: access check + initial state. */
 export async function GuildPlayerLoader({
   params,
   initialTab,
 }: {
   params: Promise<{ guildId: string }>;
-  initialTab?: "history";
+  initialTab?: "history" | "errors";
 }) {
   const { guildId } = await params;
   const user = await requireSession();

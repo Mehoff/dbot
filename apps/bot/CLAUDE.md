@@ -14,7 +14,8 @@ F02 (skeleton), F03 (audio engine) and F04 (player + queue) are done. Playback i
 autocomplete) and the self-updating Now Playing panel with buttons (`discord/panel/`). F06's bot side (`bridge/`) publishes snapshots,
 notices, the guild directory and a heartbeat, and runs board commands from the Redis stream. F05 (`persistence/`)
 saves every snapshot to Redis and restores players (queue, position, voice channel) on boot. F11 (`history/`) records
-every playback start/end in Postgres (`play_history`); optional, off without `DATABASE_URL`.
+every playback start/end in Postgres (`play_history`); optional, off without `DATABASE_URL`. F18 (`events-log/`) writes failures to
+`bot_events` the same way.
 
 ```
 src/
@@ -25,6 +26,8 @@ src/
 │                         # ProcessRunner (Bun.spawn adapter), RedisConnection (Bun.redis adapter), streamReply
 ├─ history/              # F11: PlayHistoryRepository (Drizzle on bun-sql, `core/Database.ts`), PlayHistoryRecorder
 │                         # (trackStarted/trackEnded → rows, retries, rate-limited outage logs, closes crash leftovers)
+├─ events-log/            # F18: BotEventRecorder (failed tracks, stopped players → `bot_events`, 30 days), sanitizeMessage
+│                         # (every guild member can read the messages: no URLs or addresses)
 ├─ persistence/           # F05: PlayerStateStore (snapshot SET/TTL, active set, 5s position checkpoints, final save),
 │                         # planRecovery (pure boot decision), PlayerRecoveryService (restore + rejoin on boot)
 ├─ bridge/                # F06: PlayerEventPublisher (snapshot save + PUBLISH, notices), GuildDirectoryPublisher

@@ -1,6 +1,6 @@
 # F18: Error log in the dashboard
 
-**Status:** Planned · **Apps:** db, bot, board · **Depends on:** F08, F10, F11
+**Status:** Implemented (live check pending) · **Apps:** db, bot, board · **Depends on:** F08, F10, F11
 
 ## Goal
 
@@ -68,11 +68,18 @@ index (created_at)                        -- retention
 
 ## Implementation steps
 
-1. [ ] Schema + migration.
-2. [ ] `GuildPlayer`: technical text in `trackFailed`, events for a stopped player and a failed voice connect.
-3. [ ] Repository, recorder, sanitizer, retention, wiring in `buildApp`.
-4. [ ] Board service, action, Errors tab and route.
-5. [ ] Update both apps' `CLAUDE.md`.
+1. [x] Schema + migration.
+2. [x] `GuildPlayer`: technical text in `trackFailed`, events for a stopped player and a failed voice connect.
+3. [x] Repository, recorder, sanitizer, retention, wiring in `buildApp`.
+4. [x] Board service, action, Errors tab and route.
+5. [x] Update both apps' `CLAUDE.md`.
+
+## As built
+
+- Migration `0002_bot_events`. `GuildPlayer` gained `playbackStopped` and `voiceFailed`, and `trackFailed` carries the technical text.
+- Bot: `events-log/` (`BotEventRecorder`, `BotEventRepository`, `sanitizeMessage`). Board: `ErrorLogService`, `loadErrors`, `features/errors/`.
+- The tab refetches a second after the snapshot's `lastError` changes, because the bot writes the event while it publishes the snapshot.
+- Paging reuses the history cursor and a "Load more" button.
 
 ## Acceptance criteria
 

@@ -35,7 +35,7 @@ The architecture must not block any of these.
 | [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Implemented (live check pending) |
 | [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                | F04                 | Implemented (live check pending) |
 | [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra | F12, F18            | Planned                          |
-| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board     | F08, F10, F11       | Planned                          |
+| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board     | F08, F10, F11       | Implemented (live check pending) |
 
 F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
 first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.

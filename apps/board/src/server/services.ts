@@ -5,6 +5,7 @@ import { discordTokens } from "./auth/session.ts";
 import { BridgeClient } from "./bridge/BridgeClient.ts";
 import { db } from "./db.ts";
 import { DiscordUserGuildsService } from "./discord/DiscordUserGuildsService.ts";
+import { ErrorLogService } from "./errorLog/ErrorLogService.ts";
 import { GuildAccessService } from "./GuildAccessService.ts";
 import { GuildOverviewService } from "./GuildOverviewService.ts";
 import { HistoryService } from "./history/HistoryService.ts";
@@ -21,7 +22,8 @@ function create() {
   const overview = new GuildOverviewService(guildAccess, bridge, env().DISCORD_CLIENT_ID);
   const commands = new PlayerCommandService(guildAccess, bridge);
   const history = new HistoryService(db());
-  return { bridge, userGuilds, guildAccess, overview, commands, history };
+  const errorLog = new ErrorLogService(db());
+  return { bridge, userGuilds, guildAccess, overview, commands, history, errorLog };
 }
 
 const store = globalThis as typeof globalThis & { __hovorylkaServices?: ReturnType<typeof create> };

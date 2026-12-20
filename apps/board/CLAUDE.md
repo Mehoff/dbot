@@ -12,13 +12,14 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08–F11 are done. F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
+F08–F11 and F18 are done. F18: the Errors tab (`features/errors/`, `server/errorLog/ErrorLogService`, `loadErrors` action), also at
+`/guilds/[guildId]/errors`; never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
 `loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
 server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
 pure `playerState` helpers; the now-playing card is a Solarized record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
 every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
-Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history`),
+Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history / .errorLog`),
 `requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
 - Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
 - Classes in `server/` take their I/O as small interfaces (`BridgeRedis`, `JsonCache`, `DiscordTokens`, ...) and are
@@ -59,6 +60,7 @@ src/
 │  ├─ guilds/page.tsx                 # guild list
 │  ├─ guilds/[guildId]/page.tsx       # player page (RSC shell + client player)
 │  ├─ guilds/[guildId]/history/page.tsx
+│  ├─ guilds/[guildId]/errors/page.tsx
 │  ├─ api/auth/[...all]/route.ts      # Better Auth handler
 │  └─ api/guilds/[guildId]/events/route.ts  # SSE stream
 ├─ server/      # server-only: auth, redis, bridge client, GuildAccessService, discord oauth cache
