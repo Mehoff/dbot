@@ -54,6 +54,11 @@ import type { StreamResolver } from "./music/streams/StreamResolver.ts";
 import { StreamResolverChain } from "./music/streams/StreamResolverChain.ts";
 import { YoutubeiStreamResolver } from "./music/streams/YoutubeiStreamResolver.ts";
 import { YtDlpStreamResolver } from "./music/streams/YtDlpStreamResolver.ts";
+import { WARP_CONTROL_TRACK } from "./music/warp/controlTrack.ts";
+import { UnblockingStreamSource } from "./music/warp/UnblockingStreamSource.ts";
+import { WarpControl } from "./music/warp/WarpControl.ts";
+import { WarpResetter } from "./music/warp/WarpResetter.ts";
+import { WarpSchedule } from "./music/warp/WarpSchedule.ts";
 import { PlayerRecoveryService } from "./persistence/PlayerRecoveryService.ts";
 import { PlayerStateStore } from "./persistence/PlayerStateStore.ts";
 import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
@@ -114,11 +119,42 @@ export function buildApp(config: Config, logger: Logger): App {
     musicLogger,
   );
 
+  // Postgres: written only here. Off without DATABASE_URL; never blocks playback.
+  const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
+  // Error log (F18): recorded by the players below and by WARP resets.
+  const botEvents = database
+    ? new BotEventRecorder(
+        new BotEventRepository(database),
+        logger.child({ component: "events-log" }),
+        { newId },
+      )
+    : null;
+
+  // WARP resets (F17): only when YouTube traffic goes through our WARP container.
+  const warpLogger = logger.child({ component: "warp" });
+  const warp = config.youtube.warpControlUrl
+    ? new WarpResetter({
+        control: new WarpControl(config.youtube.warpControlUrl),
+        store: redis,
+        probe: () => streams.probe(WARP_CONTROL_TRACK),
+        onReconnect: () => {
+          innertube.reset();
+          streams.forgetFailures();
+        },
+        record: (event) => botEvents?.record(event),
+        logger: warpLogger,
+      })
+    : null;
+
   // Player: one GuildPlayer per guild, controlled only through PlayerController.
   const playerLogger = logger.child({ component: "player" });
   const players = new GuildPlayerManager(
     {
-      pipeline: { streams, runner, ffmpegPath: config.audio.ffmpegPath },
+      pipeline: {
+        streams: warp ? new UnblockingStreamSource(streams, warp) : streams,
+        runner,
+        ffmpegPath: config.audio.ffmpegPath,
+      },
       defaultVolume: config.player.defaultVolume,
       maxQueueSize: config.player.maxQueueSize,
     },
@@ -135,8 +171,7 @@ export function buildApp(config: Config, logger: Logger): App {
   );
   players.on("created", (player) => idle.watch(player));
 
-  // Play history (F11): Postgres, written only here. Off without DATABASE_URL; never blocks playback.
-  const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
+  // Play history (F11).
   const history = database
     ? new PlayHistoryRecorder(
         new PlayHistoryRepository(database),
@@ -149,15 +184,15 @@ export function buildApp(config: Config, logger: Logger): App {
   if (history) players.on("created", (player) => history.attach(player));
   else logger.warn("DATABASE_URL is not set: play history and the error log are off");
 
-  // Error log (F18): same database, same rule.
-  const botEvents = database
-    ? new BotEventRecorder(
-        new BotEventRepository(database),
-        logger.child({ component: "events-log" }),
-        { newId },
-      )
-    : null;
   if (botEvents) players.on("created", (player) => botEvents.attach(player));
+
+  const warpSchedule = warp
+    ? new WarpSchedule({
+        warp,
+        isBusy: () => players.list().some((player) => player.status === "playing"),
+        logger: warpLogger,
+      })
+    : null;
 
   // Persistence (F05): snapshots in Redis, restored on boot.
   const persistenceLogger = logger.child({ component: "persistence" });
@@ -241,6 +276,7 @@ export function buildApp(config: Config, logger: Logger): App {
     .add("panels", panels)
     .add("prompts", prompts)
     .add("bridge-consumer", consumer);
+  if (warpSchedule) lifecycle.add("warp-schedule", warpSchedule);
 
   return { client, commands, components, lifecycle };
 }

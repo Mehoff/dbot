@@ -137,6 +137,25 @@ describe("StreamResolverChain", () => {
     expect(a.calls).toBe(3);
   });
 
+  test("a bot check isn't remembered: the next try may use another address", async () => {
+    const a = new FakeResolver("a", new StreamUnavailableError("bot_check", "not a bot"));
+    const chain = new StreamResolverChain([a], logger);
+    await chain.resolveStream(track, never).catch(() => {});
+    await chain.resolveStream(track, never).catch(() => {});
+    expect(a.calls).toBe(2);
+  });
+
+  test("a probe is blocked only when every resolver got a bot check", async () => {
+    const blocked = () =>
+      new FakeResolver("blocked", new StreamUnavailableError("bot_check", "not a bot"));
+    const probe = (...resolvers: StreamResolver[]) =>
+      new StreamResolverChain(resolvers, logger).probe(track);
+    expect(await probe(blocked(), blocked())).toBe("blocked");
+    expect(await probe(blocked(), new FakeResolver("b", "ok"))).toBe("ok");
+    expect(await probe(blocked(), new FakeResolver("b", "fail"))).toBe("unknown");
+    expect(await probe()).toBe("unknown");
+  });
+
   test("an aborted caller signal stops the chain", async () => {
     const controller = new AbortController();
     controller.abort(new Error("skipped"));

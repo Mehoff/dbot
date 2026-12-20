@@ -75,6 +75,8 @@ services:
       DISABLE_RESOLVERS:
       # YouTube bot-checks AWS addresses. An empty value in .env.prod connects directly.
       YOUTUBE_PROXY_URL: ${YOUTUBE_PROXY_URL-http://warp:1080}
+      # Ignored when the proxy above is another host.
+      WARP_CONTROL_URL: http://warp:1081
     volumes:
       # Writable: yt-dlp saves refreshed cookies back (F13).
       - ./secrets:/secrets

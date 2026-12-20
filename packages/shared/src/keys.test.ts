@@ -28,6 +28,7 @@ describe("keys", () => {
       keys.botGuilds(),
       keys.botHeartbeat(),
       keys.activePlayers(),
+      keys.warpReset(),
       keys.commands(),
       keys.replies(GUILD_ID),
       keys.searchCache(GUILD_ID),

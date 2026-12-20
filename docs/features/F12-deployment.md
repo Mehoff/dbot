@@ -29,7 +29,7 @@ The runbook is [`docs/deploy.md`](../deploy.md).
   `./secrets` is mounted writable for the cookies (F13).
 - **YouTube egress**: AWS addresses are bot-checked, so the bot reaches YouTube through the `warp` service (`docker/warp/`,
   Cloudflare WARP in proxy mode) via `YOUTUBE_PROXY_URL`. HTTP, not SOCKS: ffmpeg and Bun's `fetch` don't speak SOCKS.
-  YouTube can block the WARP address too: [F17](F17-automatic-warp-reset.md) plans an automatic reset.
+  YouTube can block the WARP address too: the bot then reconnects WARP to get another one ([F17](F17-automatic-warp-reset.md)).
 - **Caddy** doesn't compress: Next does, and SSE must stay unbuffered.
 - **Backups**: the `backup` service dumps Postgres daily into `./backups` and keeps 7 days (on the same disk).
 - **Deploy**: `scripts/ssm-deploy.sh` (in GitHub Actions) sends the compose files to the server and runs `scripts/deploy.sh`: pull,

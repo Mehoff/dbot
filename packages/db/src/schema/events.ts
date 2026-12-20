@@ -12,6 +12,10 @@ export type BotEventType = (typeof BOT_EVENT_TYPES)[number];
 export const BOT_EVENT_LEVELS = ["info", "warn", "error"] as const;
 export type BotEventLevel = (typeof BOT_EVENT_LEVELS)[number];
 
+/** The `code` of a `warp_reset` event (F17). `failed`: WARP or the check itself didn't work. */
+export const WARP_RESET_OUTCOMES = ["ok", "still_blocked", "failed"] as const;
+export type WarpResetOutcome = (typeof WARP_RESET_OUTCOMES)[number];
+
 /** F18: what went wrong (and WARP resets, F17), written only by the bot, read by the board. Kept for 30 days. */
 export const botEvents = pgTable(
   "bot_events",

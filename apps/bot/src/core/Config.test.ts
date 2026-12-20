@@ -42,6 +42,14 @@ describe("Config", () => {
     expect(config.player.idleTimeoutMs).toBe(10_000);
   });
 
+  test("WARP resets are on only when WARP is the YouTube proxy", () => {
+    const warp = { ...valid, WARP_CONTROL_URL: "http://warp:1081" };
+    const url = (env: Record<string, string>) => Config.fromEnv(env).youtube.warpControlUrl;
+    expect(url({ ...warp, YOUTUBE_PROXY_URL: "http://warp:1080" })).toBe("http://warp:1081");
+    expect(url({ ...warp, YOUTUBE_PROXY_URL: "http://home:1080" })).toBeUndefined();
+    expect(url({ ...warp, YOUTUBE_PROXY_URL: "" })).toBeUndefined();
+  });
+
   test("treats an empty DEV_GUILD_ID as unset", () => {
     expect(Config.fromEnv({ ...valid, DEV_GUILD_ID: "" }).discord.devGuildId).toBeUndefined();
   });

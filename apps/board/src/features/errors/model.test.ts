@@ -9,8 +9,11 @@ describe("describeEntry", () => {
     );
   });
 
-  test("falls back to the event type without a known code", () => {
-    expect(describeEntry({ type: "warp_reset", code: "ok" })).toBe("YouTube connection reset");
+  test("describes WARP resets, and falls back to the event type without a known code", () => {
+    expect(describeEntry({ type: "warp_reset", code: "ok" })).toBe(
+      "YouTube was reached through a new address.",
+    );
+    expect(describeEntry({ type: "warp_reset", code: "new" })).toBe("YouTube connection reset");
     expect(describeEntry({ type: "track_failed", code: null })).toBe("Track failed");
     expect(describeEntry({ type: "track_failed", code: "constructor" })).toBe("Track failed");
   });

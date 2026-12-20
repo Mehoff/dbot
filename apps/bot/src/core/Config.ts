@@ -18,6 +18,9 @@ const csv = (defaults: string[] = []) =>
       return parts.length > 0 ? parts : defaults;
     });
 
+const sameHost = (a: string | undefined, b: string | undefined) =>
+  a !== undefined && b !== undefined && new URL(a).hostname === new URL(b).hostname;
+
 export const RESOLVER_NAMES = ["youtubei", "yt-dlp"] as const;
 export type ResolverName = (typeof RESOLVER_NAMES)[number];
 
@@ -44,6 +47,8 @@ const EnvSchema = z.object({
   YOUTUBE_VISITOR_DATA: optional(z.string().min(1)),
   /** HTTP proxy for all YouTube traffic, for servers whose own IP is bot-checked. Not SOCKS: ffmpeg and Bun can't. */
   YOUTUBE_PROXY_URL: optional(z.url({ protocol: /^http$/ })),
+  /** Control endpoint of `docker/warp` (F17). Automatic resets are on only when it's the proxy's host. */
+  WARP_CONTROL_URL: optional(z.url({ protocol: /^http$/ })),
   /** youtubei.js clients tried in order for streams (see YoutubeiStreamResolver for why these). */
   YOUTUBEI_CLIENTS: csv(["VISIONOS", "ANDROID_VR"]),
   /** e.g. "youtubei" to force the yt-dlp fallback while testing. */
@@ -87,6 +92,8 @@ export class Config {
     readonly poToken: string | undefined;
     readonly visitorData: string | undefined;
     readonly proxyUrl: string | undefined;
+    /** Set only when YouTube traffic goes through that WARP. */
+    readonly warpControlUrl: string | undefined;
     readonly clients: readonly string[];
     readonly maxPlaylistTracks: number;
   };
@@ -119,6 +126,9 @@ export class Config {
       poToken: env.YOUTUBE_PO_TOKEN,
       visitorData: env.YOUTUBE_VISITOR_DATA,
       proxyUrl: env.YOUTUBE_PROXY_URL,
+      warpControlUrl: sameHost(env.WARP_CONTROL_URL, env.YOUTUBE_PROXY_URL)
+        ? env.WARP_CONTROL_URL
+        : undefined,
       clients: env.YOUTUBEI_CLIENTS,
       maxPlaylistTracks: env.MAX_PLAYLIST_TRACKS,
     };

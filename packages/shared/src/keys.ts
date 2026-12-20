@@ -19,6 +19,8 @@ export const keys = {
   botHeartbeat: () => `${PREFIX}:bot:heartbeat`,
   /** SET of guild ids with a stored `player` snapshot (F05 restores these on boot). */
   activePlayers: () => `${PREFIX}:bot:active-players`,
+  /** STRING, JSON `WarpResetState`: the last WARP reset and when the next is allowed (bot-only, F17). */
+  warpReset: () => `${PREFIX}:bot:warp-reset`,
   /** STREAM of `BridgeCommand`s, read by the bot's consumer group. */
   commands: () => `${PREFIX}:commands`,
   /** PUBSUB channel of `BridgeReply`s for one board instance (or CLI run). */

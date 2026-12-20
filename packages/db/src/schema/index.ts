@@ -6,6 +6,8 @@ export {
   type BotEventLevel,
   type BotEventType,
   botEvents,
+  WARP_RESET_OUTCOMES,
+  type WarpResetOutcome,
 } from "./events.ts";
 export {
   HISTORY_END_REASONS,

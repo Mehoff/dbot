@@ -1,3 +1,4 @@
+import type { UnavailableReason } from "@hovorylka/shared";
 import type { Logger } from "../../core/Logger.ts";
 import type { Track } from "../Track.ts";
 import {
@@ -21,6 +22,9 @@ export interface ChainResult {
   stream: ResolvedStream;
   resolver: string;
 }
+
+/** `blocked`: every resolver got a bot check. `unknown`: it failed for any other reason. */
+export type ProbeResult = "ok" | "blocked" | "unknown";
 
 /** yt-dlp needs 4–5s on a fast laptop and much longer on a small VPS. Too low hides its real error. */
 const ATTEMPT_TIMEOUT_MS = 25_000;
@@ -74,7 +78,8 @@ export class StreamResolverChain {
         if (signal.aborted) throw signal.reason;
         const unavailable = toStreamUnavailable(error);
         errors.push(unavailable);
-        this.rememberFailure(memoKey);
+        // A bot check is about our address, not about this resolver and video.
+        if (unavailable.reason !== "bot_check") this.rememberFailure(memoKey);
         log.warn(
           { resolver: resolver.name, reason: unavailable.reason, err: unavailable.message },
           "Stream resolver failed",
@@ -82,6 +87,24 @@ export class StreamResolverChain {
       }
     }
     throw mostSpecific(errors);
+  }
+
+  /** Whether YouTube serves this address, tested with `track`. Neither uses nor changes the failure memo. */
+  async probe(track: Track): Promise<ProbeResult> {
+    const { signal } = new AbortController();
+    const reasons: UnavailableReason[] = [];
+    for (const resolver of this.resolvers) {
+      try {
+        const stream = await this.attempt(resolver, track, signal, { priorReasons: reasons });
+        if (stream.kind === "pipe") stream.dispose();
+        return "ok";
+      } catch (error) {
+        reasons.push(toStreamUnavailable(error).reason);
+      }
+    }
+    return reasons.length > 0 && reasons.every((reason) => reason === "bot_check")
+      ? "blocked"
+      : "unknown";
   }
 
   private attempt(
@@ -113,6 +136,11 @@ export class StreamResolverChain {
       clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
     });
+  }
+
+  /** Every resolver gets another chance at every video. */
+  forgetFailures(): void {
+    this.failures.clear();
   }
 
   private recentlyFailed(key: string): boolean {

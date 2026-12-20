@@ -1,6 +1,6 @@
 # F17: Automatic WARP reset
 
-**Status:** Planned · **Apps:** bot, shared, infra (`docker/warp`) · **Depends on:** F12, F18
+**Status:** Implemented (live check pending) · **Apps:** bot, shared, db, infra (`docker/warp`) · **Depends on:** F12, F18
 
 ## Goal
 
@@ -13,81 +13,67 @@ resets WARP by hand.
   deploy. WARP itself stayed healthy, so its healthcheck can't detect this.
 - 2026-12-20: a new registration (`registration delete` + container restart) gave another address. All 6 videos that had failed
   resolved and downloaded through it, and playback was confirmed in Discord.
+- 2026-12-20, measured in a local container: **reconnecting (`disconnect` + `connect`) changes the address too**, in about a second. Over 7
+  reconnects IPv4 switched between 2 addresses and IPv6 took a new one almost every time. A new registration did no more than that.
 
 ## Locked decisions
 
-- **The bot decides, the `warp` container resets.** Only the bot sees `bot_check`. It gets no Docker socket: that's root on the server.
+- **The bot decides, the `warp` container acts.** Only the bot sees `bot_check`. It gets no Docker socket: that's root on the server.
+- **A reset reconnects and keeps the registration.** So Cloudflare's unpublished registration limit doesn't apply, and a failed reset can't
+  leave the server without WARP. Replaces the first plan (a new registration every time).
+- One reset tries up to 4 addresses and checks each with a control video: the pool is small, and parts of it may be blocked.
 - Two triggers, **on demand** and **scheduled** (daily at 05:00 Europe/Kyiv), sharing one pause and one state.
 - The pause between resets grows: **5 min → 15 min → 1 h → 4 h**, then stays at 4 h. It starts over after 6 hours without a reset.
-  At least 1 h after a 429 from Cloudflare.
 - The last reset and the pause live in Redis. Every reset is logged and written to `bot_events` (F18).
-
-### Why these pauses
-
-Cloudflare publishes no limit for WARP registrations. Other projects report 429s per source IP, without a number, and suggest
-waiting from a minute to a few minutes
-([1](https://github.com/chelaxian/tg-ytdlp-bot/pull/553), [2](https://github.com/HereIamGosu/amnezia-config-gen/releases/tag/v3.1.8),
-[3](https://github.com/Skiro1/warp-awg-gen/tree/master/)). Some 429s come from outdated `wgcf` clients
-([4](https://github.com/NerRobDog/Ansible_Servers/pull/64)); we use the official `warp-cli`. The pauses are our own cautious choice:
-quick second and third tries in case the new address is blocked too, and about 9 resets on the worst day.
 
 ## Scope
 
-**In:** detection, both triggers, the reset endpoint, retrying the track, log and event rows.
+**In:** detection, both triggers, the control endpoint, retrying the track, log and event rows.
 
-**Out:** a pool of proxies, switching to a home proxy automatically, a reset button in the dashboard.
+**Out:** new registrations (manual, `docs/deploy.md`), a pool of proxies, switching to a home proxy automatically, a reset button in the dashboard.
 
 ## Design
 
-### Reset endpoint (`docker/warp/`)
+### Container (`docker/warp/`)
 
-- A small HTTP handler on `:1081`, reachable only from the compose network (no `ports:`). `POST /reset` runs
-  `registration delete`, `registration new`, proxy mode + port, `connect`, waits for `warp=on`, and answers with the new address or
-  `rate_limited` / `failed`. One reset at a time (`flock`).
-- `start.sh` must not hammer Cloudflare: today a failing `registration new` exits, and Docker restarts the container in a loop.
-  Wait between attempts instead.
+- `control.sh`, run by `socat` on `:1081`, reachable only from the compose network (no `ports:`). `POST /reconnect` reconnects, waits for `warp=on`
+  and answers `{ before, after }` with the addresses. `409` while another one runs, `502` when the connection doesn't come back in time.
+- `start.sh` waits 5 minutes after a failed registration. Exiting would make Docker retry in a loop.
 
 ### Bot (`apps/bot/src/music/warp/`)
 
-- Config: `WARP_CONTROL_URL` (optional; compose sets `http://warp:1081`). The feature is on only when its host is also the host of
-  `YOUTUBE_PROXY_URL`, so local development and a home proxy never trigger resets.
-- `WarpResetter.reset(trigger)`: checks the pause, **saves the state before calling the endpoint** (a crash can't cause a loop), calls it,
-  then starts a new youtubei.js session and clears the `StreamResolverChain` failure memo. Guilds that ask during a reset
-  share the running one. If Redis is down, it doesn't reset.
-- State: `keys.warpReset()`, JSON `{ lastAt, nextAllowedAt, step, trigger }`, no TTL.
-
-**On demand**
-1. `StreamResolverChain` fails for a video and **every** active resolver said `bot_check`. Other reasons, timeouts and network errors don't count.
-2. Confirm with a second, different video: a fixed control video, resolved past the failure memo. If it resolves, the address is fine
-   and the track fails as today.
-3. If the control video is `bot_check` too and the pause allows it: reset, then resolve the original track once more.
-4. If the pause doesn't allow it, or the retry fails, the user sees today's `bot_check` error.
+- `WARP_CONTROL_URL` (compose sets `http://warp:1081`). The feature is on only when its host is also the host of `YOUTUBE_PROXY_URL`,
+  so local development and a home proxy never trigger resets.
+- `UnblockingStreamSource` wraps `StreamResolverChain` for the players:
+  1. A track fails with `bot_check` → `WarpResetter.recover()`, then the track is resolved once more.
+  2. Tracks of other guilds wait for a reset in progress, and repeat a request that the reconnect cut.
+  3. A track waits at most 60 s. Otherwise the user sees the `bot_check` error as before.
+- `WarpResetter`: confirms the block with the control video (`WARP_CONTROL_TRACK`, through `StreamResolverChain.probe`; **every** resolver has to
+  say `bot_check`), checks the pause, **stores the state before touching WARP** (a crash can't cause a loop), reconnects, starts a new
+  youtubei.js session and clears the failure memo. One at a time for all guilds. Without Redis it doesn't reset.
+- `WarpSchedule`: from 05:00, skipped when the last reset was less than 12 hours ago. Waits while any guild is playing, until 08:00. When no
+  new address works, it tries again after the pause, at most 3 resets a night. In the bot rather than cron: only the bot knows whether music is playing.
+- `StreamResolverChain` no longer remembers a `bot_check` failure per video: it's about the address.
+- State: `keys.warpReset()`, JSON `WarpResetState` `{ lastAt, nextAllowedAt, step, trigger }`, no TTL.
 
 The control video replaces waiting for the user's second track. Otherwise the first track would always be lost, and retrying
 the same track would never trigger a reset.
 
-**Scheduled**
-1. At 05:00 Europe/Kyiv, skip if the last reset was less than 12 hours ago.
-2. While any guild is playing or resolving a track, wait; give up at 08:00 until the next day.
-3. Reset, then resolve the control video. If the new address is blocked, reset again after the pause, at most 3 resets a night.
-
-A timer in the bot rather than system cron: only the bot knows whether music is playing.
-
 ### Logging
 
-One `info` line and one `warp_reset` event per reset: trigger (`on_demand` | `scheduled`), outcome (`ok` | `still_blocked` |
-`rate_limited` | `failed`), duration. Old and new address only in the log and in `details`. A reset refused by the pause is
-a `warn` line with `nextAllowedAt`, without an event.
+One log line (component `warp`) and one `warp_reset` event per reset, with the outcome `ok`, `still_blocked` or `failed`. The addresses are only in the log
+and in `details`, never in the dashboard. A reset refused by the pause is a `warn` line with `nextAllowedAt`, without an event.
 
 ## Implementation steps
 
-1. [ ] Live check on the server, before writing code (see Open questions).
-2. [ ] Reset endpoint and the `start.sh` backoff.
-3. [ ] Redis key + state schema, pause calculation.
-4. [ ] `WarpResetter`, control video, on-demand path in the resolver chain.
-5. [ ] Schedule.
-6. [ ] Events (F18) and logs.
-7. [ ] Compose, `.env.example`, `docs/deploy.md`, root and bot `CLAUDE.md`.
+1. [x] Find out what changes the address (in a local container).
+2. [x] Control endpoint and the `start.sh` backoff.
+3. [x] Redis key + state schema, pause calculation.
+4. [x] `WarpResetter`, control video, on-demand path.
+5. [x] Schedule.
+6. [x] Events (F18) and logs.
+7. [x] Compose, `.env.example`, `docs/deploy.md`, root and bot `CLAUDE.md`.
+8. [ ] Live check on the server after the deploy.
 
 ## Acceptance criteria
 
@@ -97,25 +83,17 @@ a `warn` line with `nextAllowedAt`, without an event.
 - A second reset inside the pause doesn't happen, including after a bot restart.
 - The scheduled reset never interrupts playing music.
 - Each reset is visible in the bot's log and in the Errors tab.
-- Without `WARP_CONTROL_URL`, or with a home proxy, the bot behaves as today.
+- Without `WARP_CONTROL_URL`, or with a home proxy, the bot behaves as before.
 
 ## Testing
 
-Pause calculation, trigger conditions, shared resets and schedule with injected time, a fake endpoint and fake resolvers. The endpoint itself and
-a real reset: live with the operator.
+Unit tests for the pause, the resetter, the stream source and the schedule, with injected time and fakes. Run by hand on 2026-12-20: the real container
+and the real youtubei.js with a simulated block, 2.2 s from the failure to a resolved stream.
 
 ## Risks & gotchas
 
-- **Deleting comes before registering.** If Cloudflare then answers 429, there is no WARP until the next allowed try. On demand nothing
-  is lost, as YouTube was blocked anyway; a scheduled reset gives up a working address.
-- A new address can be blocked too. WARP addresses are shared, and no pause changes that. If the events show a reset
-  almost every day, move YouTube traffic to a home proxy (`docs/deploy.md`).
-- Stream URLs are bound to the address. An on-demand reset interrupts other guilds' streams; `AudioPipeline` re-resolves
-  once and continues from the same position.
-- The track's wait grows by the control check and the reset. Cap the whole wait, so a hanging endpoint can't block the player.
-
-## Open questions
-
-- Does a reset work without restarting the container? Only the variant with a restart has been tested.
-- What does `warp-cli registration new` print on a 429? The endpoint has to recognize it.
-- Does `disconnect` + `connect` or `tunnel rotate-keys` already change the address? Either would avoid registrations, and their limits, altogether.
+- **Not proven yet:** that a reconnect gets past a real block. The address changes the same way as with a new registration, which did help, but
+  the block itself was simulated. The first real one shows up in the Errors tab.
+- If resets keep ending in `still_blocked`: first a new registration by hand, then a home proxy (`docs/deploy.md`).
+- An on-demand reset interrupts other guilds' streams. `AudioPipeline` re-resolves once and continues from the same position.
+- A scheduled reset can trade a working address for a blocked one. That's why it checks, and keeps trying.

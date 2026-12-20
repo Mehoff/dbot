@@ -59,6 +59,8 @@ src/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput
    ├─ sources/            # MusicSource, MusicSourceRegistry, youtube/ (mapping, Innertube; URL parsing is `parseYouTubeUrl` in @hovorylka/shared)
    ├─ streams/            # StreamResolver, StreamResolverChain, Youtubei- and YtDlpStreamResolver
+   ├─ warp/               # F17: UnblockingStreamSource (wraps the chain for players: bot check → reset → retry), WarpResetter (control
+   │                      # video, pause in `keys.warpReset`), WarpSchedule (nightly), WarpControl (`docker/warp/control.sh`)
    ├─ search/SearchCache.ts
    ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection
    └─ audio/              # AudioPipeline (per guild: ffmpeg → PCM → AudioPlayer), ffmpegArgs, BinaryCheck
@@ -105,6 +107,7 @@ src/
   the resolved stream for ffmpeg. URLs are bound to the IP that asked, so one direct request breaks playback. Production uses WARP (F12).
 - Is YouTube blocking this IP? Look for `"reason":"bot_check"` in the logs (`youtubei client failed`, `Stream resolver failed`,
   `Track metadata is restricted`). A bare HTTP 403 is a different problem.
+  With WARP the bot reconnects it for a new address by itself (F17); all guilds share that address, so a reset cuts every stream.
 - YouTube sends some videos in bursts with sub-second gaps (seen on `2bZQOXiWsy4`). `AudioPipeline` raises `maxMissedFrames` for that:
   with the library's default a 100ms gap ends the track, and ffmpeg's log says `Broken pipe`.
 - Never test a stream URL by fetching its first bytes: googlevideo serves those to blocked clients too. Probe the end.
@@ -163,6 +166,6 @@ See `.env.example`: `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DEV_GUILD_ID` (option
 `REDIS_URL`, `DATABASE_URL` (optional, F11 history), `YOUTUBE_COOKIES_PATH` (optional, F13: yt-dlp, age-restricted only), PO token settings (optional, F03),
 `IDLE_TIMEOUT_SECONDS`, `ALONE_TIMEOUT_SECONDS`, `DEFAULT_VOLUME`, `LOG_LEVEL`, `NODE_ENV`. `BOARD_URL` (optional, F07: the panel's "Open dashboard" button).
 As of F03 `Config` has `DISCORD_*`, `DEV_GUILD_ID`, `LOG_LEVEL`, `NODE_ENV`, `REDIS_URL`, `FFMPEG_PATH`,
-`YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBE_PROXY_URL`, `YOUTUBEI_CLIENTS`,
+`YTDLP_PATH`, `YTDLP_MODE`, `YOUTUBE_COOKIES_PATH`, `YOUTUBE_PO_TOKEN`, `YOUTUBE_VISITOR_DATA`, `YOUTUBE_PROXY_URL`, `WARP_CONTROL_URL` (F17), `YOUTUBEI_CLIENTS`,
 `DISABLE_RESOLVERS` and `MAX_PLAYLIST_TRACKS`. F04 added `DEFAULT_VOLUME` (0–150), `MAX_QUEUE_SIZE`,
 `IDLE_TIMEOUT_SECONDS` and `ALONE_TIMEOUT_SECONDS` (`config.player`). Redis must be running (`bun run dev:infra`): startup fails without it.
