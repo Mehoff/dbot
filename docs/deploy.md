@@ -77,6 +77,9 @@ scripts/dc.sh exec warp warp-cli --accept-tos status
 
 - `"reason":"bot_check"` from every resolver: the WARP address is blocked too. Get another one with a new registration:
   `scripts/dc.sh exec warp warp-cli --accept-tos registration delete`, then `scripts/dc.sh restart warp`.
+  This happened on 2026-12-19, within a day of the first WARP deploy, and a new registration fixed it. Cloudflare limits how often an
+  address may register (no published number), so don't repeat it in quick succession.
+  Manual for now, automatic once [F17](features/F17-automatic-warp-reset.md) is implemented.
 - If that stops helping, set `YOUTUBE_PROXY_URL` in `.env.prod` to another HTTP proxy (e.g. a device at home over Tailscale) and
   run `scripts/dc.sh up -d`. A new Elastic IP or a PO token is unlikely to help.
 - `"resolver":"youtubei"` fails but `yt-dlp` resolves: music plays, only with a slower start.

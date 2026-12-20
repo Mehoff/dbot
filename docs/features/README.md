@@ -34,6 +34,8 @@ The architecture must not block any of these.
 | [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |
 | [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Implemented (live check pending) |
 | [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                | F04                 | Implemented (live check pending) |
+| [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra | F12, F18            | Planned                          |
+| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board     | F08, F10, F11       | Planned                          |
 
 F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
 first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.
@@ -41,6 +43,7 @@ F06 shipped the shared contract, the bot side and a dev CLI. The board-side `Bri
 F13 is small and independent: do it any time after F04, ideally before F12 (VPS IPs hit age/bot checks more).
 F14 builds on F07's `/play` options: do it right after F07. F15 reuses F14's prompt mechanism: do it right after F14.
 F16 is done ahead of F07: F07, F14 and F15 build their panel, queue view and prompts from its `discord/cards/`.
+F18 comes before F17: F17 writes its resets into F18's table.
 
 ```
 F01 → F02 → F03 → F04 ─┬─ F06 ─┬─ F05
@@ -48,7 +51,7 @@ F01 → F02 → F03 → F04 ─┬─ F06 ─┬─ F05
                        ├─ F07 ─┼─ F14 → F15
                        ├─ F13  │
                        └───────┴─ F11
-                                          F12 (last)
+                                          F12 → F18 → F17
 ```
 
 ## Cross-cutting rules (apply to every feature)
