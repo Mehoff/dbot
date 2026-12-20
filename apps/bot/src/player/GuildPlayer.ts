@@ -69,7 +69,11 @@ export interface GuildPlayerEvents {
   /** `restored`: the track that was playing when the bot restarted, now resumed (F05; F11 history `via`). */
   trackStarted: [item: QueueItem, info: { restored: boolean }];
   trackEnded: [item: QueueItem, reason: TrackEndReason];
-  trackFailed: [item: QueueItem, error: PlayerError];
+  /** `detail`: the resolver's or ffmpeg's own text, for logs (F18). */
+  trackFailed: [item: QueueItem, error: PlayerError, detail: string];
+  /** Gave up after several failed tracks in a row. */
+  playbackStopped: [error: PlayerError];
+  voiceFailed: [error: PlayerError, detail: string];
   /** Left voice (the queue is kept). */
   left: [reason: LeaveReason];
 }
@@ -166,7 +170,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
         // VoiceSession.join() has already left, so whatever we were doing is over.
         this.logger.warn({ err: error, channelId }, "Voice connect failed");
         this.disconnect("disconnected");
-        return err(playerError("voice_connect_failed"));
+        const failure = playerError("voice_connect_failed");
+        this.emit("voiceFailed", failure, error.message);
+        return err(failure);
       }
       if (wasIdle) this._status = "connected";
       this.changed();
@@ -396,7 +402,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     const ended = this.current;
     if (reason === "error" && ++this.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
       this.logger.warn({ errors: this.consecutiveErrors }, "Too many failed tracks, stopping");
-      this.lastError = { ...playerError("too_many_errors"), at: this.now() };
+      const stopped = playerError("too_many_errors");
+      this.lastError = { ...stopped, at: this.now() };
+      this.emit("playbackStopped", stopped);
       this.halt();
       return;
     }
@@ -435,7 +443,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       if (error instanceof PlaybackError) return; // superseded by a newer start or a stop
       this.background(() => {
         if (token !== this.playToken) return;
-        this.fail(item, toPlayerError(error));
+        this.fail(item, error);
         this.advance("error");
       });
     });
@@ -485,7 +493,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   }
 
   private onTrackError(error: Error): void {
-    if (this.current) this.fail(this.current, toPlayerError(error));
+    if (this.current) this.fail(this.current, error);
   }
 
   private onTrackEnd(reason: TrackEndReason): void {
@@ -500,10 +508,11 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     });
   }
 
-  private fail(item: QueueItem, error: PlayerError): void {
+  private fail(item: QueueItem, cause: unknown): void {
+    const error = toPlayerError(cause);
     this.logger.warn({ track: formatTrack(item.track), code: error.code }, "Track failed");
     this.lastError = { ...error, at: this.now() };
-    this.emit("trackFailed", item, error);
+    this.emit("trackFailed", item, error, cause instanceof Error ? cause.message : String(cause));
     this.changed();
   }
 

@@ -41,6 +41,8 @@ import { VoiceStateUpdateEvent } from "./discord/events/VoiceStateUpdateEvent.ts
 import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.ts";
 import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
 import { PlayPrompts } from "./discord/prompts/PlayPrompts.ts";
+import { BotEventRecorder } from "./events-log/BotEventRecorder.ts";
+import { BotEventRepository } from "./events-log/BotEventRepository.ts";
 import { PlayHistoryRecorder } from "./history/PlayHistoryRecorder.ts";
 import { PlayHistoryRepository } from "./history/PlayHistoryRepository.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
@@ -145,7 +147,17 @@ export function buildApp(config: Config, logger: Logger): App {
       )
     : null;
   if (history) players.on("created", (player) => history.attach(player));
-  else logger.warn("DATABASE_URL is not set: play history is off");
+  else logger.warn("DATABASE_URL is not set: play history and the error log are off");
+
+  // Error log (F18): same database, same rule.
+  const botEvents = database
+    ? new BotEventRecorder(
+        new BotEventRepository(database),
+        logger.child({ component: "events-log" }),
+        { newId },
+      )
+    : null;
+  if (botEvents) players.on("created", (player) => botEvents.attach(player));
 
   // Persistence (F05): snapshots in Redis, restored on boot.
   const persistenceLogger = logger.child({ component: "persistence" });
@@ -214,10 +226,11 @@ export function buildApp(config: Config, logger: Logger): App {
     .add("discord-client", client);
   // Before the players: open rows from a crash are closed before anything plays again, and on
   // shutdown pending history writes finish after the players are gone.
-  if (database && history) {
+  if (database && history && botEvents) {
     lifecycle
       .add("database", { stop: async () => database.$client.close() })
-      .add("history", history);
+      .add("history", history)
+      .add("events-log", botEvents);
   }
   lifecycle
     .add("players", players)

@@ -1,0 +1,40 @@
+import { desc } from "drizzle-orm";
+import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const BOT_EVENT_TYPES = [
+  "track_failed",
+  "playback_stopped",
+  "voice_failed",
+  "warp_reset",
+] as const;
+export type BotEventType = (typeof BOT_EVENT_TYPES)[number];
+
+export const BOT_EVENT_LEVELS = ["info", "warn", "error"] as const;
+export type BotEventLevel = (typeof BOT_EVENT_LEVELS)[number];
+
+/** F18: what went wrong (and WARP resets, F17), written only by the bot, read by the board. Kept for 30 days. */
+export const botEvents = pgTable(
+  "bot_events",
+  {
+    /** uuid v7 from the bot (time-ordered). */
+    id: uuid("id").primaryKey(),
+    /** null: concerns every guild. */
+    guildId: text("guild_id"),
+    type: text("type", { enum: BOT_EVENT_TYPES }).notNull(),
+    level: text("level", { enum: BOT_EVENT_LEVELS }).notNull(),
+    /** A `PlayerErrorCode`, or the outcome of a WARP reset. */
+    code: text("code"),
+    /** Technical text. Every guild member can read it, so the bot removes URLs and addresses first. */
+    message: text("message"),
+    source: text("source"),
+    sourceId: text("source_id"),
+    title: text("title"),
+    /** For the operator only: the board must never select it. */
+    details: jsonb("details").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("bot_events_guild_created_idx").on(table.guildId, desc(table.createdAt), desc(table.id)),
+    index("bot_events_created_idx").on(table.createdAt),
+  ],
+);

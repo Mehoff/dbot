@@ -1,5 +1,12 @@
-// Drizzle table definitions. F08: Better Auth. F11: play history.
+// Drizzle table definitions. F08: Better Auth. F11: play history. F18: error log.
 export { account, session, user, verification } from "./auth.ts";
+export {
+  BOT_EVENT_LEVELS,
+  BOT_EVENT_TYPES,
+  type BotEventLevel,
+  type BotEventType,
+  botEvents,
+} from "./events.ts";
 export {
   HISTORY_END_REASONS,
   HISTORY_VIA,

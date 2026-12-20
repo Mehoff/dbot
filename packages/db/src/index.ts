@@ -6,6 +6,12 @@
  */
 
 export {
+  BOT_EVENT_LEVELS,
+  BOT_EVENT_TYPES,
+  type BotEventLevel,
+  type BotEventType,
+} from "./schema/events.ts";
+export {
   HISTORY_END_REASONS,
   HISTORY_VIA,
   type HistoryEndReason,
