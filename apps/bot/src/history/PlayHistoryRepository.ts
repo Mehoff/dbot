@@ -1,5 +1,5 @@
 import { type HistoryEndReason, type HistoryVia, schema } from "@hovorylka/db";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../core/Database.ts";
 import type { QueueItem } from "../player/TrackQueue.ts";
 
@@ -15,6 +15,8 @@ export interface HistoryStart {
 export interface PlayHistoryStore {
   insert(start: HistoryStart): Promise<void>;
   finish(id: string, reason: HistoryEndReason, endedAt: Date): Promise<void>;
+  /** F19: the row's track started again right after it finished → +1 play, open again. */
+  repeat(id: string): Promise<void>;
   /** Rows a crash left open → `interrupted`. Returns how many. */
   closeOpen(endedAt: Date): Promise<number>;
 }
@@ -50,6 +52,13 @@ export class PlayHistoryRepository implements PlayHistoryStore {
       .update(playHistory)
       .set({ endedAt, endReason: reason })
       .where(and(eq(playHistory.id, id), isNull(playHistory.endedAt)));
+  }
+
+  async repeat(id: string): Promise<void> {
+    await this.db
+      .update(playHistory)
+      .set({ playCount: sql`${playHistory.playCount} + 1`, endedAt: null, endReason: null })
+      .where(eq(playHistory.id, id));
   }
 
   async closeOpen(endedAt: Date): Promise<number> {

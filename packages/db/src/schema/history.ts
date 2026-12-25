@@ -15,7 +15,10 @@ export const HISTORY_END_REASONS = [
 ] as const;
 export type HistoryEndReason = (typeof HISTORY_END_REASONS)[number];
 
-/** F11: one row per playback start, written only by the bot, read by the board. */
+/**
+ * F11: one row per playback start, written only by the bot, read by the board. F19: a track that
+ * repeats back to back (loop=track) stays one row and counts its plays.
+ */
 export const playHistory = pgTable(
   "play_history",
   {
@@ -35,6 +38,9 @@ export const playHistory = pgTable(
     requestedByName: text("requested_by_name").notNull(),
     requestedByAvatarUrl: text("requested_by_avatar_url"),
     via: text("via", { enum: HISTORY_VIA }).notNull(),
+    /** Back-to-back plays of this queue item (F19); 1 for a track that played once. */
+    playCount: integer("play_count").notNull().default(1),
+    /** The first play. `ended_at` / `end_reason` describe the latest one. */
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     endReason: text("end_reason", { enum: HISTORY_END_REASONS }),

@@ -192,6 +192,18 @@ describe("GuildPlayer", () => {
       expect(queueIds(player.toSnapshot())).toEqual(["t2"]);
     });
 
+    test("a loop=track repeat restarts currentStartedAt for the same item", async () => {
+      const { player, audio } = await playing(1);
+      await player.setLoop("track");
+      expect(player.toSnapshot().currentStartedAt).toBe(1_000);
+      audio.finish();
+      await settle();
+      expect(player.toSnapshot().currentStartedAt).toBeNull(); // resolving the repeat
+      audio.start();
+      await settle();
+      expect(player.toSnapshot().currentStartedAt).toBe(1_000);
+    });
+
     test("loop=track still advances on skip", async () => {
       const { player, audio } = await playing(2);
       await player.setLoop("track");

@@ -16,26 +16,27 @@ The architecture must not block any of these.
 
 ## Features (implementation order)
 
-| #                                            | Feature                                                                 | Apps               | Depends on          | Status                           |
-| -------------------------------------------- | ----------------------------------------------------------------------- | ------------------ | ------------------- | -------------------------------- |
-| [F01](F01-workspace-and-infrastructure.md)   | Workspace restructure & local infrastructure                            | root, both         | n/a                 | Done                             |
-| [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                | F01                 | Done                             |
-| [F03](F03-youtube-music-audio-engine.md)     | YouTube Music audio engine (sources, stream resolution, voice pipeline) | bot                | F02                 | Done                             |
-| [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                | F03                 | Done                             |
-| [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                | F04, F06 (contract) | Implemented (live check pending) |
-| [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board | F04                 | Implemented (live check pending) |
-| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                | F04                 | Implemented (live check pending) |
-| [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db          | F01, F06            | Implemented (live check pending) |
-| [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board              | F08                 | Implemented (live check pending) |
-| [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board              | F06, F08, F09       | Implemented (live check pending) |
-| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board     | F04, F08            | Implemented (live check pending) |
-| [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root               | everything          | Implemented (live check pending) |
-| [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared        | F03, F04            | Implemented (live check pending) |
-| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                | F04, F07            | Implemented (live check pending) |
-| [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                | F04, F07, F14       | Implemented (live check pending) |
-| [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                | F04                 | Implemented (live check pending) |
-| [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra | F12, F18            | Implemented (live check pending) |
-| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board     | F08, F10, F11       | Implemented (live check pending) |
+| #                                            | Feature                                                                 | Apps                   | Depends on          | Status                           |
+| -------------------------------------------- | ----------------------------------------------------------------------- | ---------------------- | ------------------- | -------------------------------- |
+| [F01](F01-workspace-and-infrastructure.md)   | Workspace restructure & local infrastructure                            | root, both             | n/a                 | Done                             |
+| [F02](F02-bot-core-architecture.md)          | Bot core architecture (OOP skeleton, commands, events)                  | bot                    | F01                 | Done                             |
+| [F03](F03-youtube-music-audio-engine.md)     | YouTube Music audio engine (sources, stream resolution, voice pipeline) | bot                    | F02                 | Done                             |
+| [F04](F04-playback-and-queue.md)             | Playback control & queue management (incl. auto-leave)                  | bot                    | F03                 | Done                             |
+| [F05](F05-state-persistence-and-recovery.md) | Player state persistence & restart recovery                             | bot                    | F04, F06 (contract) | Implemented (live check pending) |
+| [F06](F06-bot-board-bridge.md)               | Bot ↔ board bridge (Redis contract, events, commands)                   | shared, bot, board     | F04                 | Implemented (live check pending) |
+| [F07](F07-discord-ux-commands-and-panel.md)  | Discord UX: slash commands + Now Playing panel                          | bot                    | F04                 | Implemented (live check pending) |
+| [F08](F08-discord-login-and-guild-access.md) | Discord login & guild access                                            | board, db              | F01, F06            | Implemented (live check pending) |
+| [F09](F09-dashboard-guild-overview.md)       | Dashboard guild overview                                                | board                  | F08                 | Implemented (live check pending) |
+| [F10](F10-dashboard-live-player.md)          | Dashboard live player & controls                                        | board                  | F06, F08, F09       | Implemented (live check pending) |
+| [F11](F11-play-history.md)                   | Play history (Postgres)                                                 | db, bot, board         | F04, F08            | Implemented (live check pending) |
+| [F12](F12-deployment.md)                     | Production deployment (single VPS, compose)                             | root                   | everything          | Implemented (live check pending) |
+| [F13](F13-age-restricted-playback.md)        | Age-restricted playback via cookies (separate Google account)           | bot, shared            | F03, F04            | Implemented (live check pending) |
+| [F14](F14-playlist-link-prompt.md)           | Ask "whole playlist or just this video?" for playlist links             | bot                    | F04, F07            | Implemented (live check pending) |
+| [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                    | F04, F07, F14       | Implemented (live check pending) |
+| [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                    | F04                 | Implemented (live check pending) |
+| [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra     | F12, F18            | Implemented (live check pending) |
+| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board         | F08, F10, F11       | Implemented (live check pending) |
+| [F19](F19-history-repeat-count.md)           | Count back-to-back repeats in play history instead of adding rows       | db, bot, shared, board | F11                 | Implemented (live check pending) |
 
 F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
 first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.

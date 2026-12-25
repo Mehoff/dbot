@@ -1,0 +1,1 @@
+ALTER TABLE "play_history" ADD COLUMN "play_count" integer DEFAULT 1 NOT NULL;

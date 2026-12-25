@@ -104,6 +104,8 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
 
   private _status: PlayerStatus = "idle";
   private current: QueueItem | null = null;
+  /** Epoch ms the current item last started (its stream began), for the snapshot. */
+  private currentStartedAt: number | null = null;
   private loop: LoopMode = "off";
   private volume: number;
   private _pausedReason: PausedReason | null = null;
@@ -370,6 +372,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       voiceChannelId: this.voice.channelId,
       textChannelId: this.textChannelId,
       current: this.current,
+      currentStartedAt: this.currentStartedAt,
       positionMs: this.current ? Math.round(this.audio.positionMs) : 0,
       positionUpdatedAt: now,
       queue,
@@ -436,6 +439,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     // cancels any pending resolve. Every later pipeline event then belongs to this start.
     this.audio.stop("skipped");
     this.current = item;
+    this.currentStartedAt = null;
     this._status = "playing";
     this._pausedReason = null;
     const token = ++this.playToken;
@@ -455,6 +459,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.playToken++;
     this.audio.stop(reason);
     this.current = null;
+    this.currentStartedAt = null;
     this._status = "connected";
     this._pausedReason = null;
     this.changed();
@@ -484,6 +489,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     if (!current) return;
     this.consecutiveErrors = 0;
     this.lastError = null;
+    this.currentStartedAt = this.now();
     if (this._status === "paused") this.audio.pause();
     this.logger.info({ track: formatTrack(current.track) }, "Track started");
     const restored = current.id === this.restoredItemId;
@@ -556,6 +562,7 @@ export function idleSnapshot(guildId: string, volume: number, now: number): Play
     voiceChannelId: null,
     textChannelId: null,
     current: null,
+    currentStartedAt: null,
     positionMs: 0,
     positionUpdatedAt: now,
     queue: [],

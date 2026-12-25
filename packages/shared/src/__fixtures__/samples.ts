@@ -27,6 +27,7 @@ export const snapshot: PlayerSnapshot = {
   voiceChannelId: "111111111111111111",
   textChannelId: null,
   current: item,
+  currentStartedAt: 1_761_000_000_900,
   positionMs: 12_345,
   positionUpdatedAt: 1_761_000_001_000,
   queue: [],

@@ -14,6 +14,8 @@ export const HistoryEntrySchema = z.object({
   }),
   requestedBy: z.object({ id: z.string(), name: z.string(), avatarUrl: z.string().nullable() }),
   via: z.enum(HISTORY_VIA),
+  /** Back-to-back plays merged into this entry (F19: loop=track). */
+  playCount: z.number().int().positive(),
   startedAt: z.number(),
   endedAt: z.number().nullable(),
   /** null while it's still playing. */

@@ -16,19 +16,25 @@ export interface RecorderOptions {
 
 type HistoryPlayer = Pick<GuildPlayer, "guildId" | "on">;
 
-interface OpenRow {
+interface HistoryRow {
   id: string;
   itemId: string;
-  /** Resolves false when the insert never made it (then there's nothing to finish). */
+  /** Resolves false when the insert never made it (then there's nothing to update). */
   inserted: Promise<boolean>;
+  /** The row's last queued write: the next one waits for it, so a repeat never lands before its finish. */
+  writes: Promise<unknown>;
 }
 
 /**
  * F11: one history row per playback start, finished with how it ended. Fire-and-forget with a
  * few retries: a database outage is logged (rate-limited) and never touches playback.
+ * F19: the same queue item starting again right after it finished (loop=track, or loop=queue with
+ * one item) bumps that row's play count instead of adding a row.
  */
 export class PlayHistoryRecorder {
-  private readonly open = new Map<string, OpenRow>();
+  private readonly open = new Map<string, HistoryRow>();
+  /** Per guild: the row whose track just finished, until the next start. */
+  private readonly finished = new Map<string, HistoryRow>();
   private readonly inFlight = new Set<Promise<unknown>>();
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -71,24 +77,35 @@ export class PlayHistoryRecorder {
   }
 
   private started(guildId: string, item: QueueItem, restored: boolean): void {
+    const previous = this.finished.get(guildId);
+    this.finished.delete(guildId);
+    if (previous?.itemId === item.id && !restored) {
+      this.open.set(guildId, previous);
+      this.write(previous, () => this.store.repeat(previous.id));
+      return;
+    }
     const id = this.options.newId();
     const via: HistoryVia = restored ? "restore" : (item.requestedBy.origin ?? "discord");
     const startedAt = new Date(this.now());
     const inserted = this.track(
       this.withRetry(() => this.store.insert({ id, guildId, item, via, startedAt })),
     );
-    this.open.set(guildId, { id, itemId: item.id, inserted });
+    this.open.set(guildId, { id, itemId: item.id, inserted, writes: inserted });
   }
 
   private ended(guildId: string, item: QueueItem, reason: HistoryEndReason): void {
     const row = this.open.get(guildId);
     if (!row || row.itemId !== item.id) return;
     this.open.delete(guildId);
+    if (reason === "finished") this.finished.set(guildId, row);
     const endedAt = new Date(this.now());
-    this.track(
-      row.inserted.then((ok) =>
-        ok ? this.withRetry(() => this.store.finish(row.id, reason, endedAt)) : false,
-      ),
+    this.write(row, () => this.store.finish(row.id, reason, endedAt));
+  }
+
+  /** Queues a write on the row, after its insert and earlier writes. Skipped if the insert failed. */
+  private write(row: HistoryRow, update: () => Promise<void>): void {
+    row.writes = this.track(
+      row.writes.then(() => row.inserted).then((ok) => (ok ? this.withRetry(update) : false)),
     );
   }
 

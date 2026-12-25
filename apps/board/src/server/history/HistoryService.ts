@@ -66,6 +66,7 @@ export function toEntry(row: Row): HistoryEntry {
       avatarUrl: row.requestedByAvatarUrl,
     },
     via: row.via,
+    playCount: row.playCount,
     startedAt: row.startedAt.getTime(),
     endedAt: row.endedAt?.getTime() ?? null,
     endReason: row.endReason,
