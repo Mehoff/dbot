@@ -29,19 +29,30 @@ const item = (n: number, origin?: "discord" | "dashboard"): QueueItem => ({
 });
 
 class FakeStore implements PlayHistoryStore {
-  readonly rows = new Map<string, HistoryStart & { endReason?: HistoryEndReason }>();
+  readonly rows = new Map<
+    string,
+    HistoryStart & { endReason?: HistoryEndReason; playCount: number }
+  >();
   down = false;
   attempts = 0;
   async insert(start: HistoryStart) {
     this.attempts++;
     if (this.down) throw new Error("connection refused");
-    this.rows.set(start.id, start);
+    this.rows.set(start.id, { ...start, playCount: 1 });
   }
   async finish(id: string, reason: HistoryEndReason) {
     this.attempts++;
     if (this.down) throw new Error("connection refused");
     const row = this.rows.get(id);
     if (row) row.endReason = reason;
+  }
+  async repeat(id: string) {
+    this.attempts++;
+    if (this.down) throw new Error("connection refused");
+    const row = this.rows.get(id);
+    if (!row) return;
+    row.playCount++;
+    row.endReason = undefined;
   }
   async closeOpen() {
     if (this.down) throw new Error("connection refused");
@@ -107,6 +118,53 @@ describe("PlayHistoryRecorder", () => {
     player.end(item(9), "finished");
     await recorder.stop();
     expect(reasons(store)).toEqual(["t1:discord:undefined"]);
+  });
+
+  test("a track repeating back to back stays one row and counts its plays", async () => {
+    const { store, recorder, player } = setup();
+    player.start(item(1));
+    player.end(item(1), "finished");
+    player.start(item(1));
+    player.end(item(1), "finished");
+    player.start(item(1));
+    player.end(item(1), "skipped");
+    await recorder.stop();
+    expect(reasons(store)).toEqual(["t1:discord:skipped"]);
+    expect([...store.rows.values()].map((r) => r.playCount)).toEqual([3]);
+  });
+
+  test("the same track queued again (another item) or after a skip gets a new row", async () => {
+    const { store, recorder, player } = setup();
+    const again = { ...item(1), id: "item-1b" };
+    player.start(item(1));
+    player.end(item(1), "finished");
+    player.start(again);
+    player.end(again, "skipped");
+    player.start(again);
+    await recorder.stop();
+    expect(reasons(store)).toEqual([
+      "t1:discord:finished",
+      "t1:discord:skipped",
+      "t1:discord:undefined",
+    ]);
+  });
+
+  test("a repeat is never merged across a track in between or a restart", async () => {
+    const { store, recorder, player } = setup();
+    player.start(item(1));
+    player.end(item(1), "finished");
+    player.start(item(2));
+    player.end(item(2), "finished");
+    player.start(item(1));
+    player.end(item(1), "finished");
+    player.start(item(1), true);
+    await recorder.stop();
+    expect(reasons(store)).toEqual([
+      "t1:discord:finished",
+      "t2:discord:finished",
+      "t1:discord:finished",
+      "t1:restore:undefined",
+    ]);
   });
 
   test("a database outage retries, logs once per window, never throws, and recovers", async () => {

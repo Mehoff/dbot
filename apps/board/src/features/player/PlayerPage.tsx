@@ -118,7 +118,11 @@ function Player({
     history: (
       <HistoryList
         guildId={guildId}
-        currentItemId={view.snapshot?.current?.id ?? null}
+        playKey={
+          view.snapshot?.current
+            ? `${view.snapshot.current.id}:${view.snapshot.currentStartedAt}`
+            : null
+        }
         disabled={offline}
         onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
       />

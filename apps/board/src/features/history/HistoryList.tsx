@@ -41,13 +41,13 @@ function ago(ms: number, now: number): string {
 /** F11: the guild's play history, newest first, loaded 50 at a time as you scroll. */
 export function HistoryList({
   guildId,
-  currentItemId,
+  playKey,
   onRequeue,
   disabled,
 }: {
   guildId: string;
-  /** Changes when a new track starts: the newest page is refetched to show it. */
-  currentItemId: string | null;
+  /** Changes when a track starts or repeats: the newest page is refetched to show it. */
+  playKey: string | null;
   onRequeue: (entry: HistoryEntry) => void;
   disabled: boolean;
 }) {
@@ -63,10 +63,10 @@ export function HistoryList({
     },
     getNextPageParam: (last) => last.nextCursor,
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch exactly when the playing item changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch exactly when a play starts
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey: key });
-  }, [currentItemId]);
+  }, [playKey]);
 
   const sentinel = useRef<HTMLDivElement>(null);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = history;
@@ -126,6 +126,11 @@ export function HistoryList({
                 {entry.requestedBy.name.slice(0, 1)}
               </Avatar>
             </Tooltip>
+            {entry.playCount > 1 && (
+              <Tooltip title={`Played ${entry.playCount} times in a row`}>
+                <Chip size="small" variant="outlined" label={`×${entry.playCount}`} />
+              </Tooltip>
+            )}
             <Chip
               size="small"
               label={chip.label}

@@ -79,6 +79,8 @@ index (guild_id, source, source_id)
   `loadHistory`, `HistoryList` (TanStack `useInfiniteQuery`, IntersectionObserver + "Load more"), embedded as the
   player's **History** tab and at `/guilds/[guildId]/history`. Re-queue uses the player's add flow (channel picker
   when idle). The newest page refetches whenever a new track starts.
+- F19: a back-to-back repeat of the same queue item (loop=track) bumps the row's `play_count` instead of adding a row
+  ([F19](F19-history-repeat-count.md)).
 - Retention: kept forever (the default), no pruning job.
 - The repository test runs against real Postgres only with `TEST_DATABASE_URL` set (skipped otherwise).
 

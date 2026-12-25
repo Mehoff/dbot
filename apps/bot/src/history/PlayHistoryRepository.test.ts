@@ -77,4 +77,20 @@ describe.skipIf(!url)("PlayHistoryRepository (Postgres)", () => {
     });
     expect(byId.get(open)).toMatchObject({ endReason: "interrupted", via: "restore" });
   });
+
+  test("repeat adds a play and reopens the row until the next finish", async () => {
+    const id = newId();
+    await repo.insert({ id, guildId: GUILD, item, via: "discord", startedAt: new Date() });
+    await repo.finish(id, "finished", new Date());
+    await repo.repeat(id);
+    const [reopened] = await db
+      .select()
+      .from(schema.playHistory)
+      .where(eq(schema.playHistory.id, id));
+    expect(reopened).toMatchObject({ playCount: 2, endedAt: null, endReason: null });
+
+    await repo.finish(id, "skipped", new Date());
+    const [done] = await db.select().from(schema.playHistory).where(eq(schema.playHistory.id, id));
+    expect(done).toMatchObject({ playCount: 2, endReason: "skipped" });
+  });
 });

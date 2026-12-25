@@ -52,6 +52,11 @@ export const PlayerSnapshotSchema = z.object({
   /** Where the last Discord `/play` came from (the Now Playing panel goes there). */
   textChannelId: SnowflakeSchema.nullable(),
   current: QueueItemDtoSchema.nullable(),
+  /**
+   * When `current` last started playing (F19: a repeat of the same item restarts it). null until
+   * its stream starts, and in snapshots stored before this field.
+   */
+  currentStartedAt: EpochMsSchema.nullable().default(null),
   /** Position at `positionUpdatedAt`. Clients interpolate while `status === "playing"`. */
   positionMs: z.number().int().nonnegative(),
   positionUpdatedAt: EpochMsSchema,
