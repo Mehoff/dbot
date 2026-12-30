@@ -46,6 +46,7 @@ import { BotEventRepository } from "./events-log/BotEventRepository.ts";
 import { PlayHistoryRecorder } from "./history/PlayHistoryRecorder.ts";
 import { PlayHistoryRepository } from "./history/PlayHistoryRepository.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
+import { RelatedCache } from "./music/related/RelatedCache.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
 import { InnertubeProvider } from "./music/sources/youtube/InnertubeProvider.ts";
@@ -94,6 +95,7 @@ export function buildApp(config: Config, logger: Logger): App {
     [new YouTubeMusicSource(innertube, config.youtube.maxPlaylistTracks, musicLogger)],
     "youtube",
     new SearchCache(redis, musicLogger),
+    new RelatedCache(redis, musicLogger),
   );
   const resolvers: StreamResolver[] = [
     new YoutubeiStreamResolver(innertube, config.youtube.clients, musicLogger),

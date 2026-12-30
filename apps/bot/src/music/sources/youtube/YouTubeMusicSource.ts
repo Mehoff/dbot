@@ -5,10 +5,19 @@ import { classifyUnavailableReason, StreamUnavailableError } from "../../streams
 import type { ResolvedInput, Track } from "../../Track.ts";
 import type { MusicSource, ResolveOptions, UrlShape } from "../MusicSource.ts";
 import type { InnertubeProvider } from "./InnertubeProvider.ts";
-import { type ListItemLike, trackFromBasicInfo, trackFromListItem } from "./mapTrack.ts";
+import {
+  type ListItemLike,
+  type RadioItemLike,
+  trackFromBasicInfo,
+  trackFromListItem,
+  trackFromRadioItem,
+} from "./mapTrack.ts";
 
 /** Metadata lookups use a client that needs no PO token and returns basic info for most videos. */
 const METADATA_CLIENT = "ANDROID_VR";
+
+/** What youtubei.js throws when a video has no radio. */
+const NO_RADIO_MESSAGE = "Automix item not found";
 
 export class YouTubeMusicSource implements MusicSource {
   readonly id = "youtube" as const;
@@ -69,6 +78,23 @@ export class YouTubeMusicSource implements MusicSource {
         throw new StreamUnavailableError(classifyUnavailableReason(message), message, {
           cause: error,
         });
+      }
+    }, false);
+  }
+
+  /** The track's radio, up to 50 songs. `getRelated` has no durations, so it isn't used. */
+  async related(sourceId: string): Promise<Track[]> {
+    // No retry with a fresh session: this is an extra, and resetting would disturb playback.
+    return this.withSession(async (yt) => {
+      try {
+        const radio = await yt.music.getUpNext(sourceId);
+        return radio.contents.flatMap((item) => {
+          const track = trackFromRadioItem(item as RadioItemLike); // Every field is optional.
+          return track && track.sourceId !== sourceId ? [track] : [];
+        });
+      } catch (error) {
+        if (error instanceof Error && error.message === NO_RADIO_MESSAGE) return [];
+        throw error;
       }
     }, false);
   }

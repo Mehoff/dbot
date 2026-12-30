@@ -106,6 +106,8 @@ function toAction(type: string, args: string[], channel: string | undefined): un
       return { type, input: { query: args.join(" ") }, voiceChannelId: channel };
     case "search":
       return { type, query: args.join(" "), limit: 5 };
+    case "related":
+      return { type, track: { source: "youtube", sourceId: first } };
     case "join":
       return { type, voiceChannelId: first };
     case "setVolume":

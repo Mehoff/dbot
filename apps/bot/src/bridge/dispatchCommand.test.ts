@@ -35,6 +35,11 @@ describe("dispatchCommand", () => {
     [{ type: "queueShuffle" }, "shuffle", []],
     [{ type: "queueClear" }, "clear", []],
     [{ type: "search", query: "rick", limit: 5 }, "search", ["rick", 5]],
+    [
+      { type: "related", track: { source: "youtube", sourceId: "a" } },
+      "related",
+      [{ source: "youtube", sourceId: "a" }],
+    ],
   ];
 
   for (const [action, method, args] of routes) {
@@ -79,6 +84,10 @@ describe("dispatchCommand", () => {
       [BRIDGE_RESULT_SCHEMAS.skip, { type: "skip" }],
       [BRIDGE_RESULT_SCHEMAS.stop, { type: "stop" }],
       [BRIDGE_RESULT_SCHEMAS.search, { type: "search", query: "rick", limit: 5 }],
+      [
+        BRIDGE_RESULT_SCHEMAS.related,
+        { type: "related", track: { source: "youtube", sourceId: "a" } },
+      ],
     ] as const;
     for (const [schema, action] of checks) {
       const result = await dispatchCommand(controller, command(action));

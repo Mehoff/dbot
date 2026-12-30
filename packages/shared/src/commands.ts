@@ -60,6 +60,11 @@ export const BridgeActionSchema = z.discriminatedUnion("type", [
     query: z.string().trim().min(1),
     limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT),
   }),
+  /** Songs similar to a track (F21). */
+  z.object({
+    type: z.literal("related"),
+    track: TrackDtoSchema.pick({ source: true, sourceId: true }),
+  }),
 ]);
 export type BridgeAction = z.infer<typeof BridgeActionSchema>;
 export type BridgeActionType = BridgeAction["type"];
@@ -95,6 +100,7 @@ export const BRIDGE_RESULT_SCHEMAS = {
   setVolume: z.object({ volume: z.number().int().min(0).max(MAX_VOLUME) }),
   setLoop: z.object({ mode: z.enum(LOOP_MODES) }),
   search: z.object({ tracks: z.array(TrackDtoSchema) }),
+  related: z.object({ tracks: z.array(TrackDtoSchema) }),
 } satisfies Partial<Record<BridgeActionType, z.ZodType>>;
 export type BridgeResults = {
   [K in keyof typeof BRIDGE_RESULT_SCHEMAS]: z.infer<(typeof BRIDGE_RESULT_SCHEMAS)[K]>;

@@ -22,6 +22,7 @@ export type BridgeController = Pick<
   | "shuffle"
   | "clear"
   | "search"
+  | "related"
 >;
 
 /** Runs one command. The `ok` value is the reply's `data` (`BRIDGE_RESULT_SCHEMAS`). */
@@ -71,6 +72,10 @@ export async function dispatchCommand(
     case "search": {
       const result = await controller.search(actor, guildId, action.query, action.limit);
       return result.ok ? ok({ tracks: result.value } satisfies BridgeResults["search"]) : result;
+    }
+    case "related": {
+      const result = await controller.related(actor, guildId, action.track);
+      return result.ok ? ok({ tracks: result.value } satisfies BridgeResults["related"]) : result;
     }
   }
 }

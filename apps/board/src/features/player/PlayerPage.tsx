@@ -28,6 +28,7 @@ import { MiniPlayer } from "./MiniPlayer";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { isInVoice, type PlayerView } from "./playerState";
 import { QueueList } from "./QueueList";
+import { RelatedList } from "./RelatedList";
 import { type EnqueueHandler, SearchPanel } from "./SearchPanel";
 import { SessionControls } from "./SessionControls";
 import { ToastProvider, useToast } from "./Toaster";
@@ -123,7 +124,12 @@ function Player({
     </NowPlayingCard>
   );
   const lists: Record<SideTab, ReactNode> = {
-    queue: <QueueList view={view} run={run} />,
+    queue: (
+      <Stack spacing={3}>
+        <QueueList view={view} run={run} />
+        <RelatedList guildId={guildId} view={view} onEnqueue={onEnqueue} />
+      </Stack>
+    ),
     search: (
       <SearchPanel
         guildId={guildId}

@@ -2,8 +2,6 @@
 
 import { type TrackDto, type UrlShape, youTubeUrlShape } from "@hovorylka/shared";
 import LinkIcon from "@mui/icons-material/Link";
-import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
-import QueuePlayNextIcon from "@mui/icons-material/QueuePlayNext";
 import SearchIcon from "@mui/icons-material/Search";
 import {
   Alert,
@@ -12,22 +10,15 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   InputAdornment,
   LinearProgress,
-  List,
-  ListItem,
-  ListItemAvatar,
-  ListItemText,
   Stack,
   TextField,
-  Tooltip,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Artwork } from "./Artwork";
 import { searchTracks } from "./actions";
-import { formatTime } from "./playerState";
+import { TrackResults } from "./TrackResults";
 
 const DEBOUNCE_MS = 300;
 
@@ -116,48 +107,7 @@ export function SearchPanel({
       {results.isError && <Alert severity="error">{results.error.message}</Alert>}
       {results.data && results.data.length === 0 && <Alert severity="info">Nothing found.</Alert>}
       {results.data && results.data.length > 0 && !shape && (
-        <List dense>
-          {results.data.map((track) => (
-            <ListItem
-              key={track.sourceId}
-              secondaryAction={
-                <Stack direction="row">
-                  <Tooltip title="Play next">
-                    <IconButton
-                      aria-label="Play next"
-                      onClick={() => onEnqueue({ track }, "next")}
-                      disabled={disabled}
-                    >
-                      <QueuePlayNextIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title="Add to queue">
-                    <IconButton
-                      aria-label="Add to queue"
-                      onClick={() => onEnqueue({ track }, "end")}
-                      disabled={disabled}
-                    >
-                      <PlaylistAddIcon />
-                    </IconButton>
-                  </Tooltip>
-                </Stack>
-              }
-            >
-              <ListItemAvatar>
-                <Artwork src={track.artworkUrl} size={40} />
-              </ListItemAvatar>
-              <ListItemText
-                primary={track.title}
-                secondary={[
-                  track.artists.join(", "),
-                  track.durationMs === null ? "LIVE" : formatTime(track.durationMs),
-                ].join(" · ")}
-                slotProps={{ primary: { noWrap: true }, secondary: { noWrap: true } }}
-                sx={{ pr: 10 }}
-              />
-            </ListItem>
-          ))}
-        </List>
+        <TrackResults tracks={results.data} disabled={disabled} onEnqueue={onEnqueue} />
       )}
 
       <Dialog open={playlistAsk !== null} onClose={() => setPlaylistAsk(null)}>

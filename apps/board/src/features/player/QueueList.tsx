@@ -101,7 +101,7 @@ export function QueueList({ view, run }: { view: PlayerView; run: RunAction }) {
 
       <Box
         ref={scroller}
-        sx={{ maxHeight: { xs: "60vh", md: "max(320px, calc(100vh - 240px))" }, overflow: "auto" }}
+        sx={{ maxHeight: { xs: "60vh", md: "max(320px, calc(100vh - 480px))" }, overflow: "auto" }}
       >
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext

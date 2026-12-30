@@ -43,7 +43,8 @@ export type PlayerAction =
   | "volume"
   | "loop"
   | "queue"
-  | "search";
+  | "search"
+  | "related";
 
 type PlayerResult<T = void> = Promise<Result<T, PlayerError>>;
 
@@ -157,6 +158,17 @@ export class PlayerController {
     const allowed = this.authorize(actor, guildId, "search");
     if (!allowed.ok) return allowed;
     return ok(await this.sources.search(query, limit));
+  }
+
+  /** Songs similar to a track (F21). */
+  async related(
+    actor: Actor,
+    guildId: string,
+    track: { source: TrackSource; sourceId: string },
+  ): PlayerResult<Track[]> {
+    const allowed = this.authorize(actor, guildId, "related");
+    if (!allowed.ok) return allowed;
+    return ok(await this.sources.related(track));
   }
 
   /** What a URL query points at, without any I/O (Discord asks about playlists before resolving). */

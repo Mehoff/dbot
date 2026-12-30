@@ -39,11 +39,11 @@ export interface BridgeClientOptions {
   now?: () => number;
   /** Reply wait for most commands. */
   timeoutMs?: number;
-  /** Reply wait for `play` / `search` (they resolve YouTube). */
+  /** Reply wait for `play` / `search` / `related` (they resolve YouTube). */
   slowTimeoutMs?: number;
 }
 
-const SLOW_ACTIONS: ReadonlySet<BridgeAction["type"]> = new Set(["play", "search"]);
+const SLOW_ACTIONS: ReadonlySet<BridgeAction["type"]> = new Set(["play", "search", "related"]);
 
 interface Pending {
   resolve: (reply: BridgeReply) => void;

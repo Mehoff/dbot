@@ -63,6 +63,7 @@ src/
    ├─ warp/               # F17: UnblockingStreamSource (wraps the chain for players: bot check → reset → retry), WarpResetter (control
    │                      # video, pause in `keys.warpReset`), WarpSchedule (nightly), WarpControl (`docker/warp/control.sh`)
    ├─ search/SearchCache.ts
+   ├─ related/RelatedCache.ts # F21: similar songs per track, 2h in Redis
    ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection
    └─ audio/              # AudioPipeline (per guild: ffmpeg → PCM → AudioPlayer), ffmpegArgs, BinaryCheck
 ```

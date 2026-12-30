@@ -53,6 +53,7 @@ describe("PlayerCommandService.control", () => {
       [GUILD, { type: "rm -rf" }],
       [GUILD, { type: "queueMove", itemId: "1", toIndex: -1 }],
       [GUILD, { type: "search", query: "x" }],
+      [GUILD, { type: "related", track: { source: "youtube", sourceId: "x" } }],
     ] as const) {
       expect(await service.control(user, guildId, action)).toMatchObject({
         ok: false,
@@ -120,5 +121,25 @@ describe("PlayerCommandService.search", () => {
     expect(await service.search(user, GUILD, { query: "q", limit: 999 })).toMatchObject({
       code: "invalid",
     });
+  });
+});
+
+describe("PlayerCommandService.related", () => {
+  test("asks for one track and checks access", async () => {
+    const { service, sent } = setup({ data: { tracks: [] } });
+    const track = { source: "youtube", sourceId: "lYBUbBu4W08" } as const;
+    expect(await service.related(user, GUILD, track)).toEqual({ ok: true, data: [] });
+    expect(sent[0]?.action).toEqual({ type: "related", track });
+    expect(await service.related(user, OTHER, track)).toMatchObject({ code: "forbidden" });
+  });
+
+  test("rejects ids that can't be a video", async () => {
+    const { service, sent } = setup();
+    for (const sourceId of ["", "a:b", "x".repeat(65)]) {
+      expect(await service.related(user, GUILD, { source: "youtube", sourceId })).toMatchObject({
+        code: "invalid",
+      });
+    }
+    expect(sent).toHaveLength(0);
   });
 });

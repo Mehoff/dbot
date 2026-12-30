@@ -128,6 +128,14 @@ export class FakeController implements BridgeController {
     return this.record("search", [actor, guildId, query, limit], [queueItem("x").track]);
   }
 
+  related(
+    actor: Actor,
+    guildId: string,
+    track: { source: "youtube"; sourceId: string },
+  ): Promise<Result<Track[], PlayerError>> {
+    return this.record("related", [actor, guildId, track], [queueItem("x").track]);
+  }
+
   private async record<T>(
     method: keyof BridgeController,
     args: unknown[],
