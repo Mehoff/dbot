@@ -7,7 +7,6 @@ import QueuePlayNextIcon from "@mui/icons-material/QueuePlayNext";
 import SearchIcon from "@mui/icons-material/Search";
 import {
   Alert,
-  Avatar,
   Button,
   Dialog,
   DialogActions,
@@ -26,6 +25,7 @@ import {
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Artwork } from "./Artwork";
 import { searchTracks } from "./actions";
 import { formatTime } from "./playerState";
 
@@ -41,10 +41,13 @@ export type EnqueueHandler = (target: EnqueueTarget, position: "next" | "end") =
 export function SearchPanel({
   guildId,
   disabled,
+  focus,
   onEnqueue,
 }: {
   guildId: string;
   disabled: boolean;
+  /** Opened by the user. On page load, focusing would scroll the deck away. */
+  focus: boolean;
   onEnqueue: EnqueueHandler;
 }) {
   const [input, setInput] = useState("");
@@ -83,7 +86,7 @@ export function SearchPanel({
   return (
     <Stack spacing={2}>
       <TextField
-        autoFocus
+        autoFocus={focus}
         fullWidth
         placeholder="Search YouTube Music or paste a link"
         value={input}
@@ -141,7 +144,7 @@ export function SearchPanel({
               }
             >
               <ListItemAvatar>
-                <Avatar variant="rounded" src={track.artworkUrl} alt="" />
+                <Artwork src={track.artworkUrl} size={40} />
               </ListItemAvatar>
               <ListItemText
                 primary={track.title}

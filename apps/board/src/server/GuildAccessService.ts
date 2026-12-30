@@ -12,7 +12,7 @@ export interface SessionUser {
 }
 
 export interface UserGuildsSource {
-  list(userId: string, options?: { refresh?: boolean }): Promise<UserGuild[]>;
+  list(userId: string): Promise<UserGuild[]>;
 }
 
 export interface GuildDirectory {
@@ -46,12 +46,9 @@ export class GuildAccessService {
     private readonly directory: GuildDirectory,
   ) {}
 
-  async listAccessibleGuilds(
-    user: SessionUser,
-    options: { refresh?: boolean } = {},
-  ): Promise<AccessibleGuild[]> {
+  async listAccessibleGuilds(user: SessionUser): Promise<AccessibleGuild[]> {
     const [mine, botIds] = await Promise.all([
-      this.userGuilds.list(user.id, options),
+      this.userGuilds.list(user.id),
       this.directory.getBotGuildIds(),
     ]);
     const bot = new Set(botIds);

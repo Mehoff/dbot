@@ -19,7 +19,12 @@ function create() {
   });
   const userGuilds = new DiscordUserGuildsService(discordTokens, jsonCache);
   const guildAccess = new GuildAccessService(userGuilds, bridge);
-  const overview = new GuildOverviewService(guildAccess, bridge, env().DISCORD_CLIENT_ID);
+  const overview = new GuildOverviewService(
+    guildAccess,
+    bridge,
+    env().DISCORD_CLIENT_ID,
+    new URL("/api/guilds/added", env().BETTER_AUTH_URL).href,
+  );
   const commands = new PlayerCommandService(guildAccess, bridge);
   const history = new HistoryService(db());
   const errorLog = new ErrorLogService(db());

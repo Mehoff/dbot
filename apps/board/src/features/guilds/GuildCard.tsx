@@ -1,7 +1,7 @@
 "use client";
 
-import GraphicEqIcon from "@mui/icons-material/GraphicEq";
 import QueueMusicIcon from "@mui/icons-material/QueueMusic";
+import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 import {
   Avatar,
   Box,
@@ -14,6 +14,8 @@ import {
   Typography,
 } from "@mui/material";
 import NextLink from "next/link";
+import { Artwork } from "../player/Artwork";
+import { Equalizer } from "./Equalizer";
 import type { CardStatus, GuildCard as GuildCardModel } from "./model";
 
 const STATUS_CHIPS: Record<CardStatus, { label: string; color: ChipProps["color"] }> = {
@@ -26,7 +28,10 @@ const STATUS_CHIPS: Record<CardStatus, { label: string; color: ChipProps["color"
 export function GuildCard({ guild }: { guild: GuildCardModel }) {
   const chip = STATUS_CHIPS[guild.status];
   return (
-    <Card variant="outlined" sx={{ height: "100%" }}>
+    <Card
+      variant="outlined"
+      sx={{ height: "100%", ...(guild.status === "playing" && { borderColor: "primary.main" }) }}
+    >
       <CardActionArea component={NextLink} href={`/guilds/${guild.id}`} sx={{ height: "100%" }}>
         <CardContent>
           <Stack spacing={2}>
@@ -37,39 +42,55 @@ export function GuildCard({ guild }: { guild: GuildCardModel }) {
               <Typography variant="subtitle1" noWrap sx={{ flex: 1, minWidth: 0 }}>
                 {guild.name}
               </Typography>
-              <Chip size="small" label={chip.label} color={chip.color} />
+              <Chip
+                size="small"
+                label={
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                    {guild.status === "playing" && <Equalizer />}
+                    <span>{chip.label}</span>
+                  </Stack>
+                }
+                color={chip.color}
+              />
             </Stack>
 
             {guild.track ? (
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
-                <Avatar
-                  variant="rounded"
-                  src={guild.track.artworkUrl ?? undefined}
-                  alt=""
-                  sx={{ width: 48, height: 48 }}
-                >
-                  <GraphicEqIcon />
-                </Avatar>
+                <Artwork src={guild.track.artworkUrl} size={72} />
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" noWrap>
+                  <Typography variant="subtitle1" noWrap>
                     {guild.track.title}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary" noWrap component="p">
+                  <Typography variant="caption" color="textSecondary" noWrap component="p">
                     {guild.track.artists.join(", ")}
                   </Typography>
                 </Box>
               </Stack>
             ) : (
-              <Typography variant="body2" color="text.secondary">
-                {guild.status === "offline" ? "The bot isn't running." : "Nothing playing."}
-              </Typography>
+              <Box sx={{ minHeight: 72, display: "flex", alignItems: "center" }}>
+                {guild.status === "offline" ? (
+                  <Typography variant="body2" color="textSecondary">
+                    The bot isn't running.
+                  </Typography>
+                ) : (
+                  <Typography variant="body2" color="textSecondary">
+                    It's quiet here.{" "}
+                    <Box component="span" sx={{ color: "primary.main", fontWeight: 600 }}>
+                      {guild.queueLength > 0 ? "Resume the queue" : "Put something on"}
+                    </Box>
+                  </Typography>
+                )}
+              </Box>
             )}
 
             <Stack direction="row" spacing={2} sx={{ color: "text.secondary" }}>
               {guild.voiceChannelName && (
-                <Typography variant="caption" noWrap>
-                  🔈 {guild.voiceChannelName}
-                </Typography>
+                <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", minWidth: 0 }}>
+                  <VolumeUpIcon fontSize="inherit" />
+                  <Typography variant="caption" noWrap>
+                    {guild.voiceChannelName}
+                  </Typography>
+                </Stack>
               )}
               {guild.queueLength > 0 && (
                 <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>

@@ -24,10 +24,18 @@ export function VolumeSlider({ view, run }: { view: PlayerView; run: RunAction }
   const shown = dragging ?? volume;
 
   return (
-    <Stack direction="row" spacing={2} sx={{ alignItems: "center", px: 1 }}>
-      {shown === 0 ? <VolumeOffIcon /> : <VolumeUpIcon />}
+    <Stack
+      direction="row"
+      spacing={2}
+      sx={{ alignItems: "center", width: "100%", maxWidth: 320, alignSelf: "center" }}
+    >
+      {shown === 0 ? <VolumeOffIcon color="action" /> : <VolumeUpIcon color="action" />}
       <Slider
         aria-label="Volume"
+        size="small"
+        // Neutral, so it doesn't read as a second progress bar. The mark is the normal level.
+        sx={{ color: "text.secondary" }}
+        marks={[{ value: 100 }]}
         min={0}
         max={MAX_VOLUME}
         value={shown}

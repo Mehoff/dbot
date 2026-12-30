@@ -26,7 +26,8 @@ aws login    # or `aws configure`
 2. **GitHub.** Repository → Settings → Secrets and variables → Actions → Variables: add the three values from
    `terraform output github_variables`.
 3. **DNS.** Point the domain's A record at `terraform output public_ip`. Caddy gets the certificate by itself once it resolves.
-4. **Discord.** Developer Portal → OAuth2 → Redirects: add `https://<domain>/api/auth/callback/discord`.
+4. **Discord.** Developer Portal → OAuth2 → Redirects: add `https://<domain>/api/auth/callback/discord` and
+   `https://<domain>/api/guilds/added` (Discord returns there from the bot invite).
 5. **Settings.** Connect with the command from `terraform output connect`, then fill in the values listed in
    [`.env.prod.example`](../.env.prod.example):
 
@@ -76,7 +77,7 @@ scripts/dc.sh exec warp warp-cli --accept-tos status
 ```
 
 - `"reason":"bot_check"` from every resolver: the WARP address is blocked too. The bot gets another one by itself, when a track fails and
-  every night at 05:00 Kyiv time ([F17](features/F17-automatic-warp-reset.md)). Resets are in the dashboard's Errors tab and in the log:
+  every night at 05:00 Kyiv time ([F17](features/F17-automatic-warp-reset.md)). Resets are in the dashboard's error log (History → Error log) and in the log:
   `scripts/dc.sh logs bot | grep '"component":"warp"'`.
 - Resets keep ending in `still_blocked`: try a new registration,
   `scripts/dc.sh exec warp warp-cli --accept-tos registration delete`, then `scripts/dc.sh restart warp`. It helped on 2026-12-20.

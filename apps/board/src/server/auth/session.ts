@@ -12,20 +12,33 @@ import { auth } from "./auth.ts";
 /** Where a missing or expired login goes. */
 export const LOGIN_PATH = "/";
 
-/** The session's user, or null. Request-time: call it inside a Suspense boundary. */
-export async function getSessionUser(): Promise<SessionUser | null> {
+/** The session's user, or null, for route handlers and server actions. Extends the session when it's due. */
+export function getSessionUser(): Promise<SessionUser | null> {
+  return readSessionUser({ disableRefresh: false });
+}
+
+/**
+ * The same for pages and layouts: call it inside a Suspense boundary. It never extends the session:
+ * a render can't set cookies, so only the database expiry would move and the browser's cookie would
+ * still die on the old date. The overview polling (a route handler) extends both.
+ */
+export function getPageUser(): Promise<SessionUser | null> {
+  return readSessionUser({ disableRefresh: true });
+}
+
+async function readSessionUser(query: { disableRefresh: boolean }): Promise<SessionUser | null> {
   // headers() first: during prerender it marks the render dynamic before auth() needs the env.
   const requestHeaders = await headers();
-  const session = await auth().api.getSession({ headers: requestHeaders });
+  const session = await auth().api.getSession({ headers: requestHeaders, query });
   if (!session) return null;
   const { id, name, image, discordId } = session.user;
   if (!discordId) return null;
   return { id, name, image: image ?? null, discordId };
 }
 
-/** The real check behind every page, action and route (the proxy's cookie check is only a hint). */
+/** The real check behind every page (the proxy's cookie check is only a hint). */
 export async function requireSession(): Promise<SessionUser> {
-  const user = await getSessionUser();
+  const user = await getPageUser();
   if (!user) redirect(LOGIN_PATH);
   return user;
 }

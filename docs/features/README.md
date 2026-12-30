@@ -37,6 +37,7 @@ The architecture must not block any of these.
 | [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra     | F12, F18            | Implemented (live check pending) |
 | [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board         | F08, F10, F11       | Implemented (live check pending) |
 | [F19](F19-history-repeat-count.md)           | Count back-to-back repeats in play history instead of adding rows       | db, bot, shared, board | F11                 | Implemented (live check pending) |
+| [F20](F20-dashboard-redesign.md)             | Dashboard redesign ("warm vinyl") and holiday decorations               | board                  | F09, F10            | Implemented (live check pending) |
 
 F05 and F06 share the snapshot schema. Implement the `PlayerSnapshot` contract (F06 §Contract)
 first, then F05 and the rest of F06 in either order. F07 can run in parallel with F06.

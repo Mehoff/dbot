@@ -4,8 +4,20 @@ import type { PlayerStatus, QueueItemDto } from "@hovorylka/shared";
 import { Box } from "@mui/material";
 import { keyframes, type SxProps, type Theme } from "@mui/material/styles";
 import { useState } from "react";
-import { solarized } from "../../theme/theme";
+import { colors } from "../../theme/theme";
+import { useHoliday } from "../holidays/useHoliday";
+import { artworkZoom } from "./artworkZoom";
 import { type Disc, initialDiscs, settleDisc, swapDiscs, tonearmAngle } from "./discSwap";
+
+/** The deck's materials: a walnut-dark or pale plinth, metal and rubber. */
+const DECK = {
+  cream: "#FBF7F0",
+  metalLight: "#D9D4DE",
+  metal: "#A49DB0",
+  metalDark: "#6F6880",
+  metalDarker: "#3A3547",
+  night: "#191621",
+} as const;
 
 /** 33⅓ rpm. */
 const REVOLUTION_MS = 1_800;
@@ -59,12 +71,13 @@ export function Turntable({
     setDiscs(swapDiscs(discs, current));
   }
 
+  const { on: holiday } = useHoliday();
   const settled = discs.length > 0 && discs.every((disc) => disc.phase === "on");
   const onRecord = settled && (status === "playing" || status === "paused");
   const angle = tonearmAngle(onRecord, progress);
 
   return (
-    <Box sx={{ containerType: "inline-size" }}>
+    <Box sx={{ position: "relative", containerType: "inline-size" }}>
       <Box
         sx={plinthSx}
         role="img"
@@ -75,6 +88,7 @@ export function Turntable({
           <Record
             key={disc.id}
             disc={disc}
+            festive={holiday}
             spinning={disc.phase === "on" && status === "playing"}
             onSettled={() => setDiscs((all) => settleDisc(all, disc.id))}
           />
@@ -86,16 +100,20 @@ export function Turntable({
           33⅓
         </Box>
       </Box>
+      {holiday && <SnowCap />}
     </Box>
   );
 }
 
 function Record({
   disc,
+  festive,
   spinning,
   onSettled,
 }: {
   disc: Disc;
+  /** A peppermint label instead of the middle of the cover. */
+  festive: boolean;
   spinning: boolean;
   onSettled: () => void;
 }) {
@@ -147,6 +165,7 @@ function Record({
               backgroundImage: `url("${artwork}")`,
               backgroundSize: "cover",
               backgroundPosition: "center",
+              transform: `scale(${artworkZoom(artwork)})`,
             }}
           />
         )}
@@ -169,6 +188,9 @@ function Record({
             inset: "33%",
             borderRadius: "50%",
             boxShadow: "0 0 0 0.3cqw rgba(0, 0, 0, 0.55), inset 0 0 1.5cqw rgba(0, 0, 0, 0.35)",
+            ...(festive && {
+              background: "repeating-conic-gradient(#D5303E 0 30deg, #FFF6EE 30deg 60deg)",
+            }),
           }}
         />
       </Box>
@@ -183,6 +205,31 @@ function Record({
             "conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.16) 13%, transparent 19% 50%, rgba(255, 255, 255, 0.16) 63%, transparent 69%)",
           mask: "radial-gradient(circle, transparent 0 33%, #000 34%)",
         }}
+      />
+    </Box>
+  );
+}
+
+/** Snow lying on the deck's top edge. */
+function SnowCap() {
+  return (
+    <Box
+      component="svg"
+      viewBox="0 0 100 7"
+      aria-hidden
+      sx={{
+        position: "absolute",
+        left: 0,
+        top: "-1.8cqw",
+        width: "100cqw",
+        height: "7cqw",
+        overflow: "visible",
+        filter: "drop-shadow(0 0.5cqw 0.6cqw rgba(58, 53, 71, 0.35))",
+      }}
+    >
+      <path
+        d="M1 5 C1 2 4 1.2 9 1.4 C18 0.2 28 1.6 38 0.9 C50 0 62 1.5 74 0.8 C84 0.2 92 1.2 95 1.4 C98 1.6 99 3 99 5 C98 6.6 96 6.2 95 4.6 C93 3.4 90 3.4 88 4.6 C86 6.4 83 6 82 4.2 C76 3 70 3.2 66 4 C64 6.2 60 6 59 4 C52 2.8 46 3 41 3.8 C39 5.4 36 5.2 35 3.8 C29 3 24 3 20 4 C18 6.6 14 6.4 13 4.4 C10 3.4 7 3.6 5 4.8 C4 6.4 2 6.4 1 5 Z"
+        fill={colors.snow}
       />
     </Box>
   );
@@ -242,11 +289,11 @@ const plinthSx: Sx = (theme) => ({
   height: "75cqw",
   overflow: "hidden",
   borderRadius: "3cqw",
-  background: `linear-gradient(150deg, ${solarized.base3}, #e6dfc9)`,
-  boxShadow: "inset 0 0 0 1px rgba(88, 110, 117, 0.2), inset 0 -1cqw 2cqw rgba(88, 110, 117, 0.12)",
+  background: `linear-gradient(150deg, ${DECK.cream}, #E9E2D8)`,
+  boxShadow: "inset 0 0 0 1px rgba(58, 53, 71, 0.16), inset 0 -1cqw 2cqw rgba(58, 53, 71, 0.1)",
   ...theme.applyStyles("dark", {
-    background: `linear-gradient(150deg, #0a4250, ${solarized.base03})`,
-    boxShadow: "inset 0 0 0 1px rgba(147, 161, 161, 0.14), inset 0 -1cqw 2cqw rgba(0, 0, 0, 0.35)",
+    background: `linear-gradient(150deg, #3A2C35, ${DECK.night})`,
+    boxShadow: "inset 0 0 0 1px rgba(242, 238, 248, 0.1), inset 0 -1cqw 2cqw rgba(0, 0, 0, 0.35)",
   }),
 });
 
@@ -259,14 +306,14 @@ const platterSx: Sx = (theme) => ({
   height: "63cqw",
   borderRadius: "50%",
   background: [
-    "radial-gradient(circle, #1d2427 0 30%, #161c1e 60%, #1d2427 92.5%, transparent 93%)",
-    `repeating-conic-gradient(rgba(0, 0, 0, 0.35) 0 1.2deg, ${solarized.base1} 1.2deg 5deg)`,
+    "radial-gradient(circle, #24212B 0 30%, #1B1822 60%, #24212B 92.5%, transparent 93%)",
+    `repeating-conic-gradient(rgba(0, 0, 0, 0.35) 0 1.2deg, ${DECK.metal} 1.2deg 5deg)`,
   ].join(", "),
   boxShadow: "0 0.8cqw 2.4cqw rgba(0, 0, 0, 0.35)",
   ...theme.applyStyles("dark", {
     background: [
-      "radial-gradient(circle, #0b1416 0 30%, #071012 60%, #0b1416 92.5%, transparent 93%)",
-      `repeating-conic-gradient(rgba(0, 0, 0, 0.5) 0 1.2deg, ${solarized.base01} 1.2deg 5deg)`,
+      "radial-gradient(circle, #121017 0 30%, #0C0A10 60%, #121017 92.5%, transparent 93%)",
+      `repeating-conic-gradient(rgba(0, 0, 0, 0.5) 0 1.2deg, ${DECK.metalDark} 1.2deg 5deg)`,
     ].join(", "),
   }),
 });
@@ -278,7 +325,7 @@ const spindleSx: Sx = () => ({
   width: "2.4cqw",
   height: "2.4cqw",
   borderRadius: "50%",
-  background: `radial-gradient(circle at 35% 35%, ${solarized.base3}, ${solarized.base0} 70%)`,
+  background: `radial-gradient(circle at 35% 35%, ${DECK.cream}, ${DECK.metal} 70%)`,
   boxShadow: "0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.5)",
   zIndex: 1,
 });
@@ -290,20 +337,20 @@ const armBaseSx: Sx = (theme) => ({
   width: "14cqw",
   height: "14cqw",
   borderRadius: "50%",
-  background: `radial-gradient(circle at 40% 35%, ${solarized.base3}, ${solarized.base1})`,
+  background: `radial-gradient(circle at 40% 35%, ${DECK.cream}, ${DECK.metal})`,
   boxShadow: "0 0.6cqw 1.6cqw rgba(0, 0, 0, 0.3)",
   ...theme.applyStyles("dark", {
-    background: `radial-gradient(circle at 40% 35%, ${solarized.base01}, ${solarized.base02})`,
+    background: `radial-gradient(circle at 40% 35%, ${DECK.metalDark}, ${DECK.metalDarker})`,
   }),
 });
 
 const PART_COLORS = {
-  weight: { light: solarized.base00, dark: solarized.base01 },
+  weight: { light: DECK.metalDark, dark: DECK.metalDark },
   arm: {
-    light: `linear-gradient(90deg, ${solarized.base1}, #fff, ${solarized.base1})`,
-    dark: `linear-gradient(90deg, ${solarized.base01}, ${solarized.base1}, ${solarized.base01})`,
+    light: `linear-gradient(90deg, ${DECK.metal}, #fff, ${DECK.metal})`,
+    dark: `linear-gradient(90deg, ${DECK.metalDark}, ${DECK.metalLight}, ${DECK.metalDark})`,
   },
-  head: { light: solarized.base01, dark: solarized.base00 },
+  head: { light: DECK.metalDarker, dark: DECK.metal },
 } as const;
 
 function partSx(
@@ -332,14 +379,14 @@ const badgeSx: Sx = (theme) => ({
   fontSize: "2.8cqw",
   fontWeight: 600,
   letterSpacing: "0.1em",
-  color: solarized.base00,
-  ...theme.applyStyles("dark", { color: solarized.base01 }),
+  color: DECK.metalDark,
+  ...theme.applyStyles("dark", { color: DECK.metal }),
 });
 
 const LED_COLORS: Partial<Record<PlayerStatus, string>> = {
-  playing: solarized.green,
-  paused: solarized.yellow,
-  connecting: solarized.orange,
+  playing: colors.green,
+  paused: colors.amber,
+  connecting: colors.orange,
 };
 
 function ledSx(status: PlayerStatus): Sx {
@@ -348,7 +395,7 @@ function ledSx(status: PlayerStatus): Sx {
     width: "1.8cqw",
     height: "1.8cqw",
     borderRadius: "50%",
-    background: color ?? solarized.base01,
+    background: color ?? DECK.metalDark,
     boxShadow: color ? `0 0 1.4cqw ${color}` : "none",
     transition: "background 300ms, box-shadow 300ms",
   });

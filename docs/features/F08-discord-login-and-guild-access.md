@@ -17,7 +17,7 @@ server entry point enforces that one rule through `GuildAccessService`.
   (default **on**, since Redis is already there).
 - Access rule: **member of the guild AND the bot is in the guild ⇒ full control.** No roles, no admin distinction (iteration 1).
 - The user's guild list comes from Discord's `GET /users/@me/guilds` with their OAuth access token, cached in Redis
-  (`keys.userGuilds(userId)`, TTL 120s). Refresh it on demand ("refresh" button / at login).
+  (`keys.userGuilds(userId)`, TTL 120s). A new login clears it.
 
 ## Design
 
@@ -68,6 +68,9 @@ Drizzle adapter, then commit the schema + a drizzle-kit migration. `account` sto
   and bounced every login back to `/`. Instead `/update-user` is in `disabledPaths`, so only the Discord profile writes
   it, and `overrideUserInfoOnSignIn` re-applies the profile on each login (fresh name/avatar, fills a missing id).
 - Sessions: `storeSessionInDatabase: true` + Redis `secondaryStorage` (under `keys.auth(...)`) + 5 min cookie cache.
+  They last 90 days, rolling: any visit extends them (at most once a day). Only route handlers and server actions extend a
+  session (`getSessionUser`); pages read it with `getPageUser`, because a render can't set the cookie and would only move
+  the database expiry. The landing page sends a logged-in user straight to `/guilds` (except on `?reauth=1`).
   A new session clears the user's guild cache (`databaseHooks.session.create.after`), so login always refetches.
 - In 1.7 `auth.api.getAccessToken` takes the Better Auth **account row id** (`{ accountId, userId }`), so `discordTokens`
   looks it up first. Any failure there (revoked grant, failed refresh) is `AuthExpiredError` → `/?reauth=1`.
@@ -81,7 +84,7 @@ Drizzle adapter, then commit the schema + a drizzle-kit migration. `account` sto
 ## Acceptance criteria
 
 - Login → Discord consent (identify, email, guilds) → back on `/guilds` with a session cookie. Logout works.
-- `GuildAccessService.listAccessibleGuilds` returns exactly the shared guilds. Kicking the bot from a guild removes it within the cache TTL (or immediately after "refresh").
+- `GuildAccessService.listAccessibleGuilds` returns exactly the shared guilds. Kicking the bot from a guild removes it within the cache TTL.
 - Calling any control action/SSE for a guild the user isn't in → 403, even with a hand-crafted request.
 - An expired Discord token is refreshed transparently. A revoked token sends the user back to login.
 

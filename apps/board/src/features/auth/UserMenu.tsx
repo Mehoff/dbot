@@ -15,7 +15,11 @@ export function UserMenu({ user }: { user: PublicUser }) {
   return (
     <>
       <IconButton onClick={(event) => setAnchor(event.currentTarget)} aria-label="Account">
-        <Avatar src={user.image ?? undefined} alt={user.name}>
+        <Avatar
+          src={user.image ?? undefined}
+          alt={user.name}
+          sx={{ width: { xs: 32, sm: 40 }, height: { xs: 32, sm: 40 } }}
+        >
           {user.name.slice(0, 1)}
         </Avatar>
       </IconButton>

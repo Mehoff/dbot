@@ -9,6 +9,10 @@ import { db } from "../db.ts";
 import { redis } from "../redis.ts";
 import { redisStorage } from "./redisStorage.ts";
 
+const DAY_SECONDS = 24 * 60 * 60;
+/** Rolling: every visit pushes the expiry out again (at most once a day). */
+const SESSION_TTL_SECONDS = 90 * DAY_SECONDS;
+
 function createAuth() {
   const config = env();
   return betterAuth({
@@ -57,6 +61,8 @@ function createAuth() {
     session: {
       // Sessions live in Postgres (they survive a Redis flush); Redis caches them.
       storeSessionInDatabase: true,
+      expiresIn: SESSION_TTL_SECONDS,
+      updateAge: DAY_SECONDS,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
     databaseHooks: {

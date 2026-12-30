@@ -1,59 +1,79 @@
 import { createTheme } from "@mui/material/styles";
 
-/** Ethan Schoonover's Solarized: base tones for surfaces and text, accents for intent colors. */
-export const solarized = {
-  base03: "#002b36",
-  base02: "#073642",
-  base01: "#586e75",
-  base00: "#657b83",
-  base0: "#839496",
-  base1: "#93a1a1",
-  base2: "#eee8d5",
-  base3: "#fdf6e3",
-  yellow: "#b58900",
-  orange: "#cb4b16",
-  red: "#dc322f",
-  magenta: "#d33682",
-  violet: "#6c71c4",
-  blue: "#268bd2",
-  cyan: "#2aa198",
-  green: "#859900",
+/** The deck's materials and the snow are drawn with these; everything else goes through the palette. */
+export const colors = {
+  amber: "#FFB454",
+  green: "#5FD38D",
+  orange: "#FF8A5B",
+  snow: "#F3F7FF",
 } as const;
 
-const accents = {
-  primary: { main: solarized.blue },
-  secondary: { main: solarized.cyan },
-  error: { main: solarized.red },
-  warning: { main: solarized.yellow },
-  info: { main: solarized.violet },
-  success: { main: solarized.green },
-};
+/** Headings and the logo. Unbounded has Cyrillic, so Ukrainian server names keep the font. */
+export const displayFont = "var(--font-unbounded), var(--font-inter), system-ui, sans-serif";
 
-/** Light + dark via CSS variables: `InitColorSchemeScript` picks the scheme before paint (no flash). */
+/** "Warm vinyl", light + dark via CSS variables: `InitColorSchemeScript` picks the scheme before paint (no flash). */
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
     dark: {
       palette: {
-        ...accents,
-        background: { default: solarized.base03, paper: solarized.base02 },
-        text: { primary: solarized.base1, secondary: solarized.base0, disabled: solarized.base01 },
-        divider: "rgba(147, 161, 161, 0.16)",
+        primary: { main: colors.amber, contrastText: "#1E1408" },
+        secondary: { main: "#B79CFF" },
+        error: { main: "#FF7070" },
+        warning: { main: colors.orange },
+        info: { main: "#B79CFF" },
+        success: { main: colors.green },
+        background: { default: "#14121B", paper: "#1E1B28" },
+        text: { primary: "#F2EEF8", secondary: "#AAA3BA", disabled: "#6F6880" },
+        // MUI's default is pure white, which made every icon louder than the text next to it.
+        action: { active: "#AAA3BA" },
+        divider: "rgba(242, 238, 248, 0.1)",
       },
     },
     light: {
       palette: {
-        ...accents,
-        background: { default: solarized.base3, paper: solarized.base2 },
-        text: { primary: solarized.base01, secondary: solarized.base00, disabled: solarized.base1 },
-        divider: "rgba(88, 110, 117, 0.18)",
+        primary: { main: "#9A5B00", contrastText: "#FFFFFF" },
+        secondary: { main: "#6941C6" },
+        error: { main: "#C4302B" },
+        warning: { main: "#B54708" },
+        info: { main: "#6941C6" },
+        success: { main: "#1F7A4A" },
+        background: { default: "#F4F3F7", paper: "#FFFFFF" },
+        text: { primary: "#1E1B28", secondary: "#5E586E", disabled: "#9A94A8" },
+        action: { active: "#5E586E" },
+        divider: "rgba(30, 27, 40, 0.12)",
       },
     },
   },
   shape: { borderRadius: 10 },
-  typography: { fontFamily: "var(--font-inter), system-ui, sans-serif" },
+  typography: {
+    fontFamily: "var(--font-inter), system-ui, sans-serif",
+    h3: { fontFamily: displayFont, fontWeight: 700 },
+    h5: { fontFamily: displayFont, fontWeight: 600, fontSize: "1.35rem" },
+    h6: { fontWeight: 700 },
+    subtitle1: { fontWeight: 600 },
+    button: { textTransform: "none", fontWeight: 600 },
+    // Times and counters shouldn't jitter as they tick.
+    body2: { fontVariantNumeric: "tabular-nums" },
+    caption: { fontVariantNumeric: "tabular-nums" },
+  },
   components: {
-    // MUI's dark paper gets a white elevation overlay that washes out base02.
+    // MUI's dark paper gets a white elevation overlay that washes out the paper color.
     MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+    MuiAppBar: {
+      styleOverrides: {
+        colorDefault: ({ theme }) => ({
+          backgroundColor: (theme.vars ?? theme).palette.background.paper,
+        }),
+      },
+    },
+    MuiAvatar: {
+      styleOverrides: {
+        colorDefault: ({ theme }) => ({
+          backgroundColor: (theme.vars ?? theme).palette.action.selected,
+          color: (theme.vars ?? theme).palette.text.secondary,
+        }),
+      },
+    },
   },
 });

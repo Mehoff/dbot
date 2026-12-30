@@ -80,7 +80,7 @@ export function ErrorList({
       {errors.isPending && <CircularProgress sx={{ m: 2 }} />}
       {errors.isError && <Alert severity="error">{errors.error.message}</Alert>}
       {errors.isSuccess && entries.length === 0 && (
-        <Typography color="text.secondary">No errors in the last 30 days.</Typography>
+        <Typography color="textSecondary">No errors in the last 30 days.</Typography>
       )}
       {entries.map((entry) => (
         <ErrorRow key={entry.id} entry={entry} />
@@ -107,7 +107,7 @@ function ErrorRow({ entry }: { entry: ErrorEntry }) {
           label={EVENT_TYPE_LABELS[entry.type]}
           color={LEVEL_COLORS[entry.level]}
         />
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" color="textSecondary">
           {time.format(entry.createdAt)}
           {entry.everyGuild && " · all servers"}
         </Typography>
@@ -117,7 +117,7 @@ function ErrorRow({ entry }: { entry: ErrorEntry }) {
           {entry.track.title}
         </Typography>
       )}
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {describeEntry(entry)}
       </Typography>
       {entry.message && (

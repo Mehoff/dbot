@@ -63,7 +63,7 @@ index (created_at)                        -- retention
 - `BotEventService.list(guildId, { cursor, type, limit = 50 })`: `guild_id = $1 OR guild_id IS NULL`, keyset on
   `(created_at, id)`. It selects columns explicitly, without `details`.
 - Server action `loadErrors`, guarded by `assertCanControl` like `loadHistory`.
-- **Errors** tab on the player page and the route `/guilds/[guildId]/errors`. A row shows the time, the track, the text from
+- **Errors** tab (since [F20](F20-dashboard-redesign.md) opened from History → Error log) on the player page and the route `/guilds/[guildId]/errors`. A row shows the time, the track, the text from
   `PLAYER_ERROR_MESSAGES` for its code, and the technical message behind a "Details" toggle.
 
 ## Implementation steps

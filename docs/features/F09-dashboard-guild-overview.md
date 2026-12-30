@@ -44,15 +44,16 @@ where the bot is missing.
   nothing playing) shows as Idle. Invite permissions = 3165184.
 - The shell (`app/guilds/layout.tsx`) and the page share one `loadOverview()` per request (React `cache`) and one
   TanStack query (`["guilds","overview"]`, 10s polling), so the banner, switcher and cards agree.
-- "Refresh" calls the summary route with `?refresh=1` (refetches the user's Discord guilds, for "added the bot, now
-  refresh"). A 401 from the route sends the browser to `/` (or `/?reauth=1` when Discord rejected the token).
+- **Changed in [F20](F20-dashboard-redesign.md)** (wins over the design above): no guild switcher, no "Refresh" button and no invite section. The last card
+  opens `/guilds/add`, the list of servers to add the bot to. A 401 from the summary route sends the browser to `/` (or
+  `/?reauth=1` when Discord rejected the token).
 - `/guilds/[guildId]` is a placeholder that already runs `assertCanControl` (F10 replaces it).
 - `NEXT_PUBLIC_BOT_INVITE_URL` was dropped: the invite is built from `DISCORD_CLIENT_ID`.
 
 ## Acceptance criteria
 
 - A logged-in user sees exactly their shared guilds, with the correct live status (±10s).
-- The invite CTA only appears for guilds where the user has Manage Server and the bot is absent, and adding the bot then refreshing shows the guild.
+- The invite CTA only appears for guilds where the user has Manage Server and the bot is absent, and adding the bot returns to a list that shows the guild.
 - Works at 360px width (cards stack). No layout shift from the theme on load.
 
 ## Testing

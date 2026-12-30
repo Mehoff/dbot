@@ -35,6 +35,7 @@ import {
 } from "@mui/material";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useRef, useState } from "react";
+import { Artwork } from "./Artwork";
 import { formatTime, moveItem, type PlayerView } from "./playerState";
 import type { RunAction } from "./usePlayerActions";
 
@@ -75,7 +76,7 @@ export function QueueList({ view, run }: { view: PlayerView; run: RunAction }) {
   return (
     <Stack spacing={1}>
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           {queue.length === 0
             ? "The queue is empty."
             : `${queue.length} tracks · ${formatTime(totalMs)}`}
@@ -98,7 +99,10 @@ export function QueueList({ view, run }: { view: PlayerView; run: RunAction }) {
         </Stack>
       </Stack>
 
-      <Box ref={scroller} sx={{ maxHeight: { xs: "60vh", md: 560 }, overflow: "auto" }}>
+      <Box
+        ref={scroller}
+        sx={{ maxHeight: { xs: "60vh", md: "max(320px, calc(100vh - 240px))" }, overflow: "auto" }}
+      >
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext
             items={queue.map((item) => item.id)}
@@ -183,30 +187,31 @@ const QueueRow = memo(function QueueRow({
       <IconButton
         size="small"
         aria-label="Drag to reorder"
-        sx={{ cursor: "grab" }}
+        // Without touch-action a finger scrolls the list instead of dragging the row.
+        sx={{ cursor: "grab", touchAction: "none" }}
         disabled={disabled}
         {...attributes}
         {...listeners}
       >
         <DragIndicatorIcon fontSize="small" />
       </IconButton>
-      <Typography variant="caption" color="text.secondary" sx={{ width: 24, textAlign: "right" }}>
+      <Typography variant="caption" color="textSecondary" sx={{ width: 24, textAlign: "right" }}>
         {index + 1}
       </Typography>
-      <Avatar variant="rounded" src={track.artworkUrl} alt="" sx={{ width: 40, height: 40 }} />
+      <Artwork src={track.artworkUrl} size={40} />
       <ListItemText
         primary={track.title}
         secondary={track.artists.join(", ")}
         slotProps={{ primary: { noWrap: true, variant: "body2" }, secondary: { noWrap: true } }}
         sx={{ minWidth: 0, flex: 1 }}
       />
-      <Typography variant="caption" color="text.secondary">
+      <Typography variant="caption" color="textSecondary">
         {track.durationMs === null ? "LIVE" : formatTime(track.durationMs)}
       </Typography>
       <Avatar
         src={requestedBy.avatarUrl}
         alt={requestedBy.displayName}
-        sx={{ width: 20, height: 20 }}
+        sx={{ width: 20, height: 20, fontSize: 11 }}
       >
         {requestedBy.displayName.slice(0, 1)}
       </Avatar>

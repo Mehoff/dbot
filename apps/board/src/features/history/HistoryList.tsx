@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { Artwork } from "../player/Artwork";
 import { loadHistory } from "./actions";
 import type { HistoryEntry } from "./model";
 
@@ -84,7 +85,7 @@ export function HistoryList({
   if (history.isError) return <Alert severity="error">{history.error.message}</Alert>;
   const entries = history.data.pages.flatMap((page) => page.entries);
   if (entries.length === 0)
-    return <Typography color="text.secondary">Nothing has been played here yet.</Typography>;
+    return <Typography color="textSecondary">Nothing has been played here yet.</Typography>;
   const now = Date.now();
 
   return (
@@ -100,12 +101,7 @@ export function HistoryList({
             spacing={1.5}
             sx={{ alignItems: "center", py: 0.5 }}
           >
-            <Avatar
-              variant="rounded"
-              src={entry.track.artworkUrl ?? undefined}
-              alt=""
-              sx={{ width: 40, height: 40 }}
-            />
+            <Artwork src={entry.track.artworkUrl} size={40} />
             <ListItemText
               primary={entry.track.title}
               secondary={`${entry.track.artists.join(", ")} · ${ago(entry.startedAt, now)}`}
@@ -121,7 +117,7 @@ export function HistoryList({
               <Avatar
                 src={entry.requestedBy.avatarUrl ?? undefined}
                 alt={entry.requestedBy.name}
-                sx={{ width: 24, height: 24 }}
+                sx={{ width: 24, height: 24, fontSize: 12 }}
               >
                 {entry.requestedBy.name.slice(0, 1)}
               </Avatar>
