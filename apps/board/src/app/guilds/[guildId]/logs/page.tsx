@@ -5,7 +5,7 @@ import { LogList } from "@/features/logs/LogList";
 import { services } from "@/server/services";
 import { guildAccessError } from "../guildAccess";
 
-/** F18: what went wrong with the bot in this server. */
+/** F18: what happened to the bot in this server. */
 export default function GuildLogsPage({ params }: PageProps<"/guilds/[guildId]/logs">) {
   return (
     <Suspense fallback={<Skeleton variant="rounded" height={420} />}>

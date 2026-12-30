@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import pino from "pino";
+import type { BotEvent } from "../events-log/BotEventRepository.ts";
 import type { Track } from "../music/Track.ts";
 import { actor, CHANNEL_ID, createPlayer, settle, track } from "./__fixtures__/fakes.ts";
 import { Autoplay } from "./Autoplay.ts";
@@ -8,11 +9,13 @@ import { Autoplay } from "./Autoplay.ts";
 async function setup(radio: Record<string, Track[]>, related?: () => Promise<Track[]>) {
   const ctx = createPlayer();
   const asked: string[] = [];
+  const events: BotEvent[] = [];
   const autoplay = new Autoplay(
     async (seed) => {
       asked.push(seed.sourceId);
       return related ? related() : (radio[seed.sourceId] ?? []);
     },
+    (event) => events.push(event),
     pino({ level: "silent" }),
   );
   autoplay.watch(ctx.player);
@@ -30,7 +33,7 @@ async function setup(radio: Record<string, Track[]>, related?: () => Promise<Tra
     await settle();
     return current()?.track.sourceId ?? null;
   };
-  return { ...ctx, asked, current, next };
+  return { ...ctx, asked, events, current, next };
 }
 
 describe("Autoplay", () => {
@@ -129,11 +132,15 @@ describe("Autoplay", () => {
     });
     expect(await failing.next()).toBeNull();
     expect(failing.player.status).toBe("connected");
+    expect(failing.events).toMatchObject([
+      { type: "autoplay_ended", level: "warn", code: "unknown", message: "bot check" },
+    ]);
 
     const live = await setup({});
     await live.player.enqueue([{ ...track("live"), isLive: true }], actor);
     await live.next();
     expect(await live.next()).toBeNull();
     expect(live.asked).toEqual([]);
+    expect(live.events).toMatchObject([{ code: "nothing_similar", track: { sourceId: "live" } }]);
   });
 });

@@ -27,7 +27,7 @@ src/
 ├─ history/              # F11: PlayHistoryRepository (Drizzle on bun-sql, `core/Database.ts`), PlayHistoryRecorder
 │                         # (trackStarted/trackEnded → rows, retries, rate-limited outage logs, closes crash leftovers;
 │                         # F19: a back-to-back repeat of the same item bumps play_count instead)
-├─ events-log/            # F18: BotEventRecorder (failed tracks, stopped players → `bot_events`, 30 days), sanitizeMessage
+├─ events-log/            # F18: BotEventRecorder (failures, stream trouble, leaving, starts → `bot_events`, 30 days), YouTubeFailures (lookups), sanitizeMessage
 │                         # (every guild member can read the messages: no URLs or addresses)
 ├─ persistence/           # F05: PlayerStateStore (snapshot SET/TTL, active set, 5s position checkpoints, final save),
 │                         # planRecovery (pure boot decision), PlayerRecoveryService (restore + rejoin on boot)

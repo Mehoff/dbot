@@ -7,12 +7,12 @@ import { getSessionUser } from "@/server/auth/session";
 import { ForbiddenError } from "@/server/errors";
 import { services } from "@/server/services";
 import type { ActionResult } from "../player/actionResult";
-import type { LogPage } from "./model";
+import { type LogPage, PROBLEMS } from "./model";
 
 const InputSchema = z.object({
   guildId: SnowflakeSchema,
   cursor: z.string().max(200).nullable(),
-  type: z.enum(BOT_EVENT_TYPES).nullable(),
+  type: z.enum([...BOT_EVENT_TYPES, PROBLEMS]).nullable(),
 });
 
 /** One page of a guild's log (newest first). Same access rule as every guild call. */

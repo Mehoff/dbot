@@ -2,6 +2,7 @@ import { type Actor, type LoopMode, MAX_VOLUME, type PlayerSnapshot } from "@hov
 import type { Client, Guild } from "discord.js";
 import type { Logger } from "../core/Logger.ts";
 import { err, ok, type Result } from "../core/Result.ts";
+import type { YouTubeFailures } from "../events-log/YouTubeFailures.ts";
 import type { PlaylistChoice, UrlShape } from "../music/sources/MusicSource.ts";
 import type { MusicSourceRegistry } from "../music/sources/MusicSourceRegistry.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
@@ -58,6 +59,7 @@ export class PlayerController {
     private readonly client: Client,
     private readonly players: GuildPlayerManager,
     private readonly sources: MusicSourceRegistry,
+    private readonly failures: YouTubeFailures,
     private readonly logger: Logger,
   ) {}
 
@@ -84,13 +86,13 @@ export class PlayerController {
       });
     // Nothing starts, so there's no voice channel to pick or join.
     if (options.queueMode === "add") {
-      const tracks = await this.resolveTracks(input, options.playlist);
+      const tracks = await this.resolveTracks(guildId, input, options.playlist);
       return tracks.ok ? enqueue(tracks.value) : tracks;
     }
 
     const channel = this.pickVoiceChannel(guild, actor, player, options.voiceChannelId);
     if (!channel.ok) return channel;
-    const tracks = await this.resolveTracks(input, options.playlist);
+    const tracks = await this.resolveTracks(guildId, input, options.playlist);
     if (!tracks.ok) return tracks;
     const joined = await player.join(channel.value);
     if (!joined.ok) return joined;
@@ -162,7 +164,8 @@ export class PlayerController {
   async search(actor: Actor, guildId: string, query: string, limit: number): PlayerResult<Track[]> {
     const allowed = this.authorize(actor, guildId, "search");
     if (!allowed.ok) return allowed;
-    return ok(await this.sources.search(query, limit));
+    const search = () => this.sources.search(query, limit);
+    return ok(await this.failures.watch(guildId, "Search", search));
   }
 
   /** Songs similar to a track (F21). */
@@ -230,12 +233,19 @@ export class PlayerController {
   }
 
   private async resolveTracks(
+    guildId: string,
     input: PlayInput,
     playlist: PlaylistChoice | undefined,
   ): Promise<Result<readonly Track[], PlayerError>> {
     try {
-      if ("track" in input) return ok([await this.sources.getTrack(input.track)]);
-      const resolved = await this.sources.resolveQuery(input.query, { playlist });
+      if ("track" in input) {
+        const { track } = input;
+        const lookup = () => this.sources.getTrack(track);
+        return ok([await this.failures.watch(guildId, `Track ${track.sourceId}`, lookup)]);
+      }
+      const resolved = await this.failures.watch(guildId, "Search or link", () =>
+        this.sources.resolveQuery(input.query, { playlist }),
+      );
       if (!resolved) return err(playerError("no_results"));
       const tracks = resolved.kind === "playlist" ? resolved.tracks : [resolved.track];
       return tracks.length > 0 ? ok(tracks) : err(playerError("no_results"));

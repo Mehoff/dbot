@@ -32,8 +32,8 @@ describe("sanitizeMessage", () => {
     expect(sanitizeMessage("failed at 12:34:56")).toBe("failed at 12:34:56");
   });
 
-  test("is one line of at most 500 characters", () => {
+  test("is one line of at most 1000 characters", () => {
     expect(sanitizeMessage("a\r\n\u0000b\tc")).toBe("a b c");
-    expect(sanitizeMessage("x".repeat(900))).toHaveLength(500);
+    expect(sanitizeMessage("x".repeat(1_900))).toHaveLength(1_000);
   });
 });

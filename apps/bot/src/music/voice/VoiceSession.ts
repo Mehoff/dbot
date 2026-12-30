@@ -5,13 +5,14 @@ import {
   entersState,
   joinVoiceChannel,
   type VoiceConnection,
+  VoiceConnectionDisconnectReason,
   VoiceConnectionStatus,
 } from "@discordjs/voice";
 import type { Logger } from "../../core/Logger.ts";
 
 export interface VoiceSessionEvents {
-  /** The connection is gone for good (kicked, channel deleted, reconnect failed). Not emitted on leave(). */
-  disconnected: [];
+  /** The connection is gone for good (kicked, channel deleted, reconnect failed). Not emitted on leave(). `detail`: Discord's reason, for logs. */
+  disconnected: [detail: string | null];
   /** Someone dragged the bot to another channel. */
   moved: [channelId: string];
 }
@@ -116,7 +117,11 @@ export class VoiceSession extends EventEmitter<VoiceSessionEvents> {
       }
     });
 
-    connection.on(VoiceConnectionStatus.Disconnected, async () => {
+    let lastDrop: string | null = null;
+    connection.on(VoiceConnectionStatus.Disconnected, async (_, state) => {
+      lastDrop = VoiceConnectionDisconnectReason[state.reason];
+      if (state.reason === VoiceConnectionDisconnectReason.WebSocketClose)
+        lastDrop += `, code ${state.closeCode}`;
       // A move also passes through Disconnected; it reconnects on its own within a moment.
       try {
         await Promise.race([
@@ -134,7 +139,7 @@ export class VoiceSession extends EventEmitter<VoiceSessionEvents> {
       if (this.connection !== connection) return;
       this.connection = null;
       this.lastChannelId = null;
-      this.emit("disconnected");
+      this.emit("disconnected", lastDrop);
     });
 
     connection.on("error", (error) => this.logger.warn({ err: error }, "Voice connection error"));

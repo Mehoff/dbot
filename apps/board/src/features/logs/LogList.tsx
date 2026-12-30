@@ -1,6 +1,6 @@
 "use client";
 
-import type { BotEventLevel, BotEventType } from "@hovorylka/db";
+import type { BotEventLevel } from "@hovorylka/db";
 import {
   Alert,
   Box,
@@ -16,7 +16,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { loadLogs } from "./actions";
-import { describeEntry, type LogEntry, EVENT_TYPE_LABELS } from "./model";
+import { describeEntry, type LogEntry, EVENT_TYPE_LABELS, type LogFilter, PROBLEMS } from "./model";
 
 const LEVEL_COLORS: Record<BotEventLevel, ChipProps["color"]> = {
   info: "default",
@@ -30,7 +30,7 @@ const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "sh
 
 /** F18: the guild's log, newest first. */
 export function LogList({ guildId }: { guildId: string }) {
-  const [type, setType] = useState<BotEventType | "">("");
+  const [type, setType] = useState<LogFilter | "">("");
   const logs = useInfiniteQuery({
     queryKey: ["logs", guildId, type],
     initialPageParam: null as string | null,
@@ -50,11 +50,12 @@ export function LogList({ guildId }: { guildId: string }) {
         size="small"
         label="Show"
         value={type}
-        onChange={(event) => setType(event.target.value as BotEventType | "")} // Only our own options.
+        onChange={(event) => setType(event.target.value as LogFilter | "")} // Only our own options.
         slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         sx={{ alignSelf: "flex-start", minWidth: 220 }}
       >
         <MenuItem value="">Everything</MenuItem>
+        <MenuItem value={PROBLEMS}>Problems only</MenuItem>
         {Object.entries(EVENT_TYPE_LABELS).map(([value, label]) => (
           <MenuItem key={value} value={value}>
             {label}
@@ -64,7 +65,7 @@ export function LogList({ guildId }: { guildId: string }) {
       {logs.isPending && <CircularProgress sx={{ m: 2 }} />}
       {logs.isError && <Alert severity="error">{logs.error.message}</Alert>}
       {logs.isSuccess && entries.length === 0 && (
-        <Typography color="textSecondary">Nothing went wrong in the last 30 days.</Typography>
+        <Typography color="textSecondary">Nothing here from the last 30 days.</Typography>
       )}
       {entries.map((entry) => (
         <LogRow key={entry.id} entry={entry} />

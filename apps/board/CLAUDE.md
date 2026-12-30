@@ -12,7 +12,7 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08–F11, F18 and F20–F22 are done. F18: the logs page `/guilds/[guildId]/logs`, opened from the top bar inside a server (`features/logs/`, `server/logs/LogService`, `loadLogs` action); never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
+F08–F11, F18 and F20–F22 are done. F18: the logs page `/guilds/[guildId]/logs`, opened from the top bar inside a server (`features/logs/`, `server/logs/LogService`, `loadLogs` action; a new `BOT_EVENT_TYPES` entry needs its label and text in `features/logs/model.ts`); never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
 `loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
 server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
 pure `playerState` helpers; the now-playing card is a record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled

@@ -18,9 +18,9 @@ with its failed tracks and stopped players, plus WARP resets (F17), which concer
 
 ## Scope
 
-**In:** the table, the bot's recorder, retention, the Logs page with paging and a type filter.
+**In:** the table, the bot's recorder, retention, the Logs page with paging and a filter (one type, or problems only).
 
-**Out:** live updates over SSE, alerts, search, export, a page across all guilds.
+**Out:** what users do (the play history has that), live updates over SSE, alerts, search, export, a page across all guilds.
 
 ## Design
 
@@ -30,9 +30,9 @@ with its failed tracks and stopped players, plus WARP resets (F17), which concer
 bot_events (
   id            uuid pk (v7),
   guild_id      text,                     -- null: concerns every guild
-  type          text not null,            -- 'track_failed' | 'playback_stopped' | 'voice_failed' | 'warp_reset'
+  type          text not null,            -- see "Events"
   level         text not null,            -- 'info' | 'warn' | 'error'
-  code          text,                     -- PlayerErrorCode, or the outcome of a WARP reset
+  code          text,                     -- PlayerErrorCode, WARP outcome, or the type's own code
   message       text,                     -- technical text, sanitized (see below)
   source        text,
   source_id     text,
@@ -46,6 +46,23 @@ index (created_at)                        -- retention
 
 `BOT_EVENT_TYPES` and `BOT_EVENT_LEVELS` are exported by `@hovorylka/db`, like `HISTORY_VIA`.
 
+### Events
+
+| Type                 | Level       | When                                                                                      | Technical text                                         |
+| -------------------- | ----------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `track_failed`       | warn        | A track couldn't be played                                                                | What **every** resolver said and how long it took      |
+| `playback_stopped`   | error       | Three failures in a row                                                                   |                                                        |
+| `stream_interrupted` | warn        | The audio broke off mid-track and the bot retries. A `track_failed` follows if that fails | Position, resolver, ffmpeg exit code and stderr        |
+| `stream_fallback`    | warn, info  | A resolver failed and the next one worked. Info for age-restricted videos: always so      | As for `track_failed`                                  |
+| `youtube_failed`     | warn        | A search or link lookup failed. At most one a minute per guild, request and reason        | The request and YouTube's error, never the search text |
+| `warp_reset`         | info, error | A WARP reset (F17), or `postponed`: blocked, but in the pause after the last reset        | Duration, number of addresses, error                   |
+| `voice_failed`       | error       | Joining voice failed                                                                      | The error                                              |
+| `voice_left`         | info, warn  | Left voice: `user`, `idle`, `alone`, or `disconnected` (warn)                             | Discord's close code                                   |
+| `autoplay_ended`     | info, warn  | Autoplay (F22) found nothing similar, or couldn't ask                                     | YouTube's error                                        |
+| `bot_started`        | info        | Every start, in all guilds                                                                | Version                                                |
+
+Failures of the "Similar songs" list (F21) aren't recorded: it's an extra, and the same outage shows up elsewhere.
+
 ### Bot (`apps/bot/src/events-log/`)
 
 - `BotEventRepository` (Drizzle): `insert(event)`, `deleteOlderThan(date)`.
@@ -54,7 +71,7 @@ index (created_at)                        -- retention
 - What `GuildPlayer` lacks today:
   - `trackFailed` carries only the `PlayerError`; the resolver's or ffmpeg's own text is dropped in `toPlayerError`. Pass it along.
   - Stopping after `MAX_CONSECUTIVE_ERRORS` and a failed voice connect emit no event. Add them.
-- **Sanitizing** happens before the insert: replace URLs and IP addresses with placeholders, cap at 500 characters.
+- **Sanitizing** happens before the insert: replace URLs and IP addresses with placeholders, cap at 1000 characters.
   googlevideo URLs contain the server's address and a signature, and ffmpeg prints them in its errors.
 - Retention: delete rows older than 30 days at startup and then once a day.
 

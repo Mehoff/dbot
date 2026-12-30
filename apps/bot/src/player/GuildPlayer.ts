@@ -14,6 +14,7 @@ import {
   type AudioPipeline,
   type AudioPipelineEvents,
   PlaybackError,
+  type StreamProblem,
   type TrackEndReason,
 } from "../music/audio/AudioPipeline.ts";
 import { StreamUnavailableError } from "../music/streams/StreamResolver.ts";
@@ -38,7 +39,7 @@ export type PlayerAudio = Pick<
 > &
   Pick<EventEmitter<AudioPipelineEvents>, "on">;
 
-export type LeaveReason = "user" | "idle" | "alone" | "disconnected";
+export type LeaveReason = "user" | "idle" | "alone" | "disconnected" | "connect_failed";
 
 export const QUEUE_MODES = ["resume", "replace", "add"] as const;
 /** What `/play` does with a queue kept from before (F15). */
@@ -78,8 +79,10 @@ export interface GuildPlayerEvents {
   /** Gave up after several failed tracks in a row. */
   playbackStopped: [error: PlayerError];
   voiceFailed: [error: PlayerError, detail: string];
-  /** Left voice (the queue is kept). */
-  left: [reason: LeaveReason];
+  /** Left voice (the queue is kept). `detail`: why the connection dropped, for logs. */
+  left: [reason: LeaveReason, detail: string | null];
+  /** The stream had trouble, but nothing has failed (F18). */
+  streamProblem: [track: Track, problem: StreamProblem];
 }
 
 export interface GuildPlayerOptions {
@@ -147,7 +150,10 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     audio.on("trackStart", () => this.onTrackStart());
     audio.on("trackError", (_track, error) => this.onTrackError(error));
     audio.on("trackEnd", (_track, reason) => this.onTrackEnd(reason));
-    voice.on("disconnected", () => this.background(() => this.disconnect("disconnected")));
+    voice.on("disconnected", (detail) =>
+      this.background(() => this.disconnect("disconnected", detail)),
+    );
+    audio.on("streamProblem", (track, problem) => this.emit("streamProblem", track, problem));
     voice.on("moved", () => this.changed());
   }
 
@@ -178,7 +184,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
         if (!(error instanceof VoiceConnectError)) throw error;
         // VoiceSession.join() has already left, so whatever we were doing is over.
         this.logger.warn({ err: error, channelId }, "Voice connect failed");
-        this.disconnect("disconnected");
+        this.disconnect("connect_failed");
         const failure = playerError("voice_connect_failed");
         this.emit("voiceFailed", failure, error.message);
         return err(failure);
@@ -507,7 +513,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.changed();
   }
 
-  private disconnect(reason: LeaveReason): void {
+  private disconnect(reason: LeaveReason, detail: string | null = null): void {
     if (this._status === "idle") return;
     if (this.current) {
       const current = this.current;
@@ -522,9 +528,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.awaitingAfter = null;
     this._status = "idle";
     this._pausedReason = null;
-    this.logger.info({ reason }, "Left voice");
+    this.logger.info({ reason, detail }, "Left voice");
     this.changed();
-    this.emit("left", reason);
+    this.emit("left", reason, detail);
   }
 
   private onTrackStart(): void {

@@ -1,7 +1,7 @@
-import { type BotEventType, schema } from "@hovorylka/db";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { schema } from "@hovorylka/db";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { LogEntry, LogPage } from "../../features/logs/model.ts";
+import { type LogEntry, type LogFilter, type LogPage, PROBLEMS } from "../../features/logs/model.ts";
 import { decodeCursor, encodeCursor } from "../../features/history/model.ts";
 
 const { botEvents } = schema;
@@ -31,7 +31,7 @@ export class LogService {
 
   async list(
     guildId: string,
-    options: { cursor?: string | null; type?: BotEventType | null; limit?: number } = {},
+    options: { cursor?: string | null; type?: LogFilter | null; limit?: number } = {},
   ): Promise<LogPage> {
     const limit = options.limit ?? PAGE_SIZE;
     const after = options.cursor ? decodeCursor(options.cursor) : null;
@@ -41,7 +41,11 @@ export class LogService {
       .where(
         and(
           or(eq(botEvents.guildId, guildId), isNull(botEvents.guildId)),
-          options.type ? eq(botEvents.type, options.type) : undefined,
+          options.type === PROBLEMS
+            ? ne(botEvents.level, "info")
+            : options.type
+              ? eq(botEvents.type, options.type)
+              : undefined,
           after
             ? sql`(${botEvents.createdAt}, ${botEvents.id}) < (${new Date(after.startedAt)}, ${after.id})`
             : undefined,

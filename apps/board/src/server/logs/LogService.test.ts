@@ -22,14 +22,19 @@ describe.skipIf(!url)("LogService (Postgres)", () => {
 
   // In the future, so leftovers in the database can't be newer.
   const base = Date.now() + 60_000;
-  const add = async (guildId: string | null, n: number, title: string | null) => {
+  const add = async (
+    guildId: string | null,
+    n: number,
+    title: string | null,
+    level: "info" | "warn" = "warn",
+  ) => {
     const id = randomUUID();
     ids.push(id);
     await db.insert(schema.botEvents).values({
       id,
       guildId,
       type: guildId ? "track_failed" : "warp_reset",
-      level: "warn",
+      level,
       code: "bot_check",
       ...(title ? { source: "youtube", sourceId: "x", title } : {}),
       details: { ip: "172.18.0.5" },
@@ -68,8 +73,13 @@ describe.skipIf(!url)("LogService (Postgres)", () => {
       track: null,
     });
 
+    const info = await add(A, 4, "A3", "info");
+    const problems = await service.list(A, { type: "problems", limit: 3 });
+    expect(problems.entries.map((e) => e.id)).not.toContain(info);
+    expect(problems.entries).toHaveLength(3);
+
     const failed = await service.list(A, { type: "track_failed" });
-    expect(failed.entries.map((e) => e.id)).toEqual([a2, a1]);
+    expect(failed.entries.map((e) => e.id)).toEqual([info, a2, a1]);
     const other = await service.list(B, { type: "track_failed" });
     expect(other.entries.map((e) => e.id)).toEqual([b1]);
   });

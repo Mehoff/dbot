@@ -5,6 +5,8 @@ import { sanitizeMessage } from "./sanitizeMessage.ts";
 
 export interface EventRecorderOptions {
   newId: () => string;
+  /** The bot's version, for the row each start leaves. */
+  version: string;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   /** Waits between attempts of one write. */
@@ -19,7 +21,7 @@ const RETENTION_MS = 30 * DAY_MS;
 const LOG_WINDOW_MS = 60_000;
 
 /**
- * F18: the dashboard's error log. Like the play history, writes are fire-and-forget with a few
+ * F18: the dashboard's logs. Like the play history, writes are fire-and-forget with a few
  * retries: a database outage is logged (rate-limited) and never touches playback.
  */
 export class BotEventRecorder {
@@ -40,8 +42,15 @@ export class BotEventRecorder {
     this.retryDelaysMs = options.retryDelaysMs ?? [1_000, 5_000];
   }
 
-  /** Deletes expired events now and then daily. A database that's down only costs a warning. */
+  /** Records the start, and deletes expired events now and then daily. A database that's down only costs a warning. */
   async start(): Promise<void> {
+    this.record({
+      guildId: null,
+      type: "bot_started",
+      level: "info",
+      code: null,
+      message: `Version ${this.options.version}`,
+    });
     await this.deleteExpired();
     this.cleanup = setInterval(() => void this.deleteExpired(), DAY_MS);
   }
@@ -69,6 +78,27 @@ export class BotEventRecorder {
     );
     player.on("voiceFailed", ({ code }, detail) =>
       this.record({ guildId, type: "voice_failed", level: "error", code, message: detail }),
+    );
+    player.on("left", (code, message) => {
+      // `voiceFailed` tells that story.
+      if (code === "connect_failed") return;
+      const level = code === "disconnected" ? "warn" : "info";
+      this.record({ guildId, type: "voice_left", level, code, message });
+    });
+    player.on("streamProblem", (track, problem) =>
+      this.record({
+        guildId,
+        track,
+        message: problem.detail,
+        ...(problem.kind === "interrupted"
+          ? { type: "stream_interrupted", level: "warn", code: null }
+          : {
+              type: "stream_fallback",
+              // Only yt-dlp has the cookies for these, so it's how they always play.
+              level: problem.reason === "age_restricted" ? "info" : "warn",
+              code: problem.reason,
+            }),
+      }),
     );
   }
 
