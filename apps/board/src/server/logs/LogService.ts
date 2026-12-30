@@ -1,8 +1,13 @@
 import { schema } from "@hovorylka/db";
 import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { type LogEntry, type LogFilter, type LogPage, PROBLEMS } from "../../features/logs/model.ts";
 import { decodeCursor, encodeCursor } from "../../features/history/model.ts";
+import {
+  type LogEntry,
+  type LogFilter,
+  type LogPage,
+  PROBLEMS,
+} from "../../features/logs/model.ts";
 
 const { botEvents } = schema;
 const PAGE_SIZE = 50;

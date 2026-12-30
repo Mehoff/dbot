@@ -15,7 +15,6 @@ coverage
 *.lcov
 
 # logs
-logs
 *.log
 
 # env files (only *.example are committed)

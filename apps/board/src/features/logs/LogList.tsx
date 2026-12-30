@@ -16,7 +16,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { loadLogs } from "./actions";
-import { describeEntry, type LogEntry, EVENT_TYPE_LABELS, type LogFilter, PROBLEMS } from "./model";
+import { describeEntry, EVENT_TYPE_LABELS, type LogEntry, type LogFilter, PROBLEMS } from "./model";
 
 const LEVEL_COLORS: Record<BotEventLevel, ChipProps["color"]> = {
   info: "default",
