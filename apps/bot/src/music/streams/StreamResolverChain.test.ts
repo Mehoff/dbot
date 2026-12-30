@@ -55,6 +55,30 @@ class FakeResolver implements StreamResolver {
 const never = new AbortController().signal;
 
 describe("StreamResolverChain", () => {
+  test("says what failed before the resolver that worked", async () => {
+    const a = new FakeResolver("a", new StreamUnavailableError("bot_check", "blocked"));
+    const chain = new StreamResolverChain([a, new FakeResolver("b", "ok")], logger, {
+      now: () => 0,
+    });
+    expect((await chain.resolveStream(track, never)).fallback).toEqual({
+      reason: "bot_check",
+      detail: "a: blocked (0.0s); b: worked (0.0s)",
+    });
+    const clean = new StreamResolverChain([new FakeResolver("b", "ok")], logger);
+    expect((await clean.resolveStream(track, never)).fallback).toBeUndefined();
+  });
+
+  test("when every resolver fails, the error has each one's text", async () => {
+    const a = new FakeResolver("a", "fail");
+    const b = new FakeResolver("b", new StreamUnavailableError("private", "is private"));
+    const chain = new StreamResolverChain([a, b], logger, { now: () => 0 });
+    await expect(chain.resolveStream(track, never)).rejects.toMatchObject({
+      reason: "private",
+      message: "a: boom (0.0s); b: is private (0.0s)",
+    });
+    await expect(chain.resolveStream(track, never)).rejects.toThrow("a: skipped");
+  });
+
   test("tells each resolver why the earlier ones failed, in order", async () => {
     const a = new FakeResolver("a", new StreamUnavailableError("age_restricted", "age"));
     const b = new FakeResolver("b", "fail");

@@ -1,24 +1,18 @@
 "use client";
 
-import {
-  Alert,
-  AppBar,
-  Box,
-  Container,
-  MenuItem,
-  Select,
-  Toolbar,
-  Typography,
-} from "@mui/material";
+import { Alert, AppBar, Box, Container, Toolbar, Typography } from "@mui/material";
 import NextLink from "next/link";
-import { useParams, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "../../theme/ThemeToggle";
+import { displayFont } from "../../theme/theme";
 import { type PublicUser, UserMenu } from "../auth/UserMenu";
+import { Garland } from "../holidays/Garland";
+import { HolidayToggle } from "../holidays/HolidayToggle";
+import { LogsButton } from "../logs/LogsButton";
 import type { GuildOverview } from "./model";
 import { useGuildOverview } from "./useGuildOverview";
 
-/** Top bar (logo, guild switcher, theme, user) + the "bot offline" banner, for every /guilds page. */
+/** Top bar (logo, theme, logs, user) + the "bot offline" banner, for every /guilds page. */
 export function GuildsShell({
   user,
   initial,
@@ -29,8 +23,6 @@ export function GuildsShell({
   children: ReactNode;
 }) {
   const { data } = useGuildOverview(initial);
-  const router = useRouter();
-  const { guildId } = useParams<{ guildId?: string }>();
 
   return (
     <>
@@ -45,40 +37,29 @@ export function GuildsShell({
             variant="h6"
             component={NextLink}
             href="/guilds"
-            sx={{ color: "inherit", textDecoration: "none", mr: 1 }}
+            sx={{
+              fontFamily: displayFont,
+              fontSize: "1.1rem",
+              color: "inherit",
+              textDecoration: "none",
+            }}
           >
             Hovorylka
           </Typography>
-          {data.guilds.length > 0 && (
-            <Select
-              size="small"
-              value={guildId ?? ""}
-              displayEmpty
-              onChange={(event) =>
-                router.push(event.target.value ? `/guilds/${event.target.value}` : "/guilds")
-              }
-              sx={{ minWidth: 0, maxWidth: { xs: 140, sm: 260 } }}
-              inputProps={{ "aria-label": "Server" }}
-            >
-              <MenuItem value="">All servers</MenuItem>
-              {data.guilds.map((guild) => (
-                <MenuItem key={guild.id} value={guild.id}>
-                  {guild.name}
-                </MenuItem>
-              ))}
-            </Select>
-          )}
           <Box sx={{ flex: 1 }} />
+          <HolidayToggle />
           <ThemeToggle />
+          <LogsButton />
           <UserMenu user={user} />
         </Toolbar>
+        <Garland top="100%" />
       </AppBar>
       {!data.botOnline && (
         <Alert severity="error" square>
           The bot is offline. Playback controls come back when it does.
         </Alert>
       )}
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="lg" sx={{ pt: 5, pb: 4 }}>
         {children}
       </Container>
     </>

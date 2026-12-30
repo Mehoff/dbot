@@ -46,7 +46,7 @@ export class FakeVoice extends EventEmitter<VoiceSessionEvents> implements Playe
   /** Kicked / channel deleted. */
   drop(): void {
     this.channelId = null;
-    this.emit("disconnected");
+    this.emit("disconnected", "WebSocketClose, code 4014");
   }
 }
 

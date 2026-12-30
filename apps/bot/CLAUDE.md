@@ -27,7 +27,7 @@ src/
 ├─ history/              # F11: PlayHistoryRepository (Drizzle on bun-sql, `core/Database.ts`), PlayHistoryRecorder
 │                         # (trackStarted/trackEnded → rows, retries, rate-limited outage logs, closes crash leftovers;
 │                         # F19: a back-to-back repeat of the same item bumps play_count instead)
-├─ events-log/            # F18: BotEventRecorder (failed tracks, stopped players → `bot_events`, 30 days), sanitizeMessage
+├─ events-log/            # F18: BotEventRecorder (failures, stream trouble, leaving, starts → `bot_events`, 30 days), YouTubeFailures (lookups), sanitizeMessage
 │                         # (every guild member can read the messages: no URLs or addresses)
 ├─ persistence/           # F05: PlayerStateStore (snapshot SET/TTL, active set, 5s position checkpoints, final save),
 │                         # planRecovery (pure boot decision), PlayerRecoveryService (restore + rejoin on boot)
@@ -55,6 +55,7 @@ src/
 │  ├─ GuildPlayerManager.ts # Map<guildId, GuildPlayer>, "created" event for per-player wiring, shutdown
 │  ├─ TrackQueue.ts       # pure queue (+ QueueItem with uuid v7 id)
 │  ├─ IdleWatcher.ts      # idle / alone auto-leave timers (alone pauses, rejoin resumes)
+│  ├─ Autoplay.ts         # F22: on `queueEnded`, picks a similar song (seed = last song a person picked) → continueWith
 │  └─ playerError.ts      # PlayerError { code, message } from the shared messages map
 └─ music/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput
@@ -63,6 +64,7 @@ src/
    ├─ warp/               # F17: UnblockingStreamSource (wraps the chain for players: bot check → reset → retry), WarpResetter (control
    │                      # video, pause in `keys.warpReset`), WarpSchedule (nightly), WarpControl (`docker/warp/control.sh`)
    ├─ search/SearchCache.ts
+   ├─ related/RelatedCache.ts # F21: similar songs per track, 2h in Redis
    ├─ voice/VoiceSession.ts   # per guild: join/move/leave, reconnect, kick detection
    └─ audio/              # AudioPipeline (per guild: ffmpeg → PCM → AudioPlayer), ffmpegArgs, BinaryCheck
 ```

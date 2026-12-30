@@ -12,13 +12,15 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08–F11 and F18 are done. F18: the Errors tab (`features/errors/`, `server/errorLog/ErrorLogService`, `loadErrors` action), also at
-`/guilds/[guildId]/errors`; never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
+F08–F11, F18 and F20–F22 are done. F18: the logs page `/guilds/[guildId]/logs`, opened from the top bar inside a server (`features/logs/`, `server/logs/LogService`, `loadLogs` action; a new `BOT_EVENT_TYPES` entry needs its label and text in `features/logs/model.ts`); never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
 `loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
 server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
-pure `playerState` helpers; the now-playing card is a Solarized record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
-every 10s via `/api/guilds/summary`, invite section, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
+pure `playerState` helpers; the now-playing card is a record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
+every 10s via `/api/guilds/summary`, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
+F22: autoplay toggle in `TransportControls`. F21: similar songs under the queue (`RelatedList`, `relatedTracks` action). F20: the "warm vinyl" theme (`theme/theme.ts`), two-column player, `MiniPlayer` on phones, `SessionControls` (move/leave/stop), and the
+seasonal `features/holidays/` (snow, garland, `useHoliday`). `/guilds/add` lists servers to add the bot to; Discord returns through `/api/guilds/added`.
+Sessions last 90 days: pages read them with `getPageUser` (never extends), route handlers and actions with `getSessionUser` (extends).
 Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history / .errorLog`),
 `requireSession()` + `withDiscordLogin()` in `server/auth/session.ts`, `env()` in `src/env.ts`.
 - Read request data (`headers()`) **before** anything that needs env/Redis/DB, so prerendering bails out first.
@@ -58,15 +60,17 @@ src/
 ├─ app/
 │  ├─ (marketing)/page.tsx            # landing + "Login with Discord"
 │  ├─ guilds/page.tsx                 # guild list
+│  ├─ guilds/add/page.tsx             # servers to add the bot to
 │  ├─ guilds/[guildId]/page.tsx       # player page (RSC shell + client player)
 │  ├─ guilds/[guildId]/history/page.tsx
-│  ├─ guilds/[guildId]/errors/page.tsx
+│  ├─ guilds/[guildId]/logs/page.tsx
 │  ├─ api/auth/[...all]/route.ts      # Better Auth handler
+│  ├─ api/guilds/added/route.ts       # back from the Discord bot invite
 │  └─ api/guilds/[guildId]/events/route.ts  # SSE stream
 ├─ server/      # server-only: auth, redis, bridge client, GuildAccessService, discord oauth cache
 ├─ proxy.ts     # optimistic cookie check for /guilds/** (Next 16 renamed middleware → proxy)
 ├─ instrumentation.ts  # env() at boot (fail fast)
-├─ features/    # player/, queue/, search/, guilds/, history/: client components + hooks
+├─ features/    # auth/, guilds/, player/, history/, logs/, holidays/: client components + hooks
 └─ theme/       # MUI theme
 ```
 

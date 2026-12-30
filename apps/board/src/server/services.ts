@@ -5,10 +5,10 @@ import { discordTokens } from "./auth/session.ts";
 import { BridgeClient } from "./bridge/BridgeClient.ts";
 import { db } from "./db.ts";
 import { DiscordUserGuildsService } from "./discord/DiscordUserGuildsService.ts";
-import { ErrorLogService } from "./errorLog/ErrorLogService.ts";
 import { GuildAccessService } from "./GuildAccessService.ts";
 import { GuildOverviewService } from "./GuildOverviewService.ts";
 import { HistoryService } from "./history/HistoryService.ts";
+import { LogService } from "./logs/LogService.ts";
 import { PlayerCommandService } from "./player/PlayerCommandService.ts";
 import { bridgeRedis, bridgeSubscriber, jsonCache } from "./redis.ts";
 
@@ -19,11 +19,16 @@ function create() {
   });
   const userGuilds = new DiscordUserGuildsService(discordTokens, jsonCache);
   const guildAccess = new GuildAccessService(userGuilds, bridge);
-  const overview = new GuildOverviewService(guildAccess, bridge, env().DISCORD_CLIENT_ID);
+  const overview = new GuildOverviewService(
+    guildAccess,
+    bridge,
+    env().DISCORD_CLIENT_ID,
+    new URL("/api/guilds/added", env().BETTER_AUTH_URL).href,
+  );
   const commands = new PlayerCommandService(guildAccess, bridge);
   const history = new HistoryService(db());
-  const errorLog = new ErrorLogService(db());
-  return { bridge, userGuilds, guildAccess, overview, commands, history, errorLog };
+  const logs = new LogService(db());
+  return { bridge, userGuilds, guildAccess, overview, commands, history, logs };
 }
 
 const store = globalThis as typeof globalThis & { __hovorylkaServices?: ReturnType<typeof create> };

@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { Artwork } from "../player/Artwork";
 import { loadHistory } from "./actions";
 import type { HistoryEntry } from "./model";
 
@@ -39,6 +40,15 @@ function ago(ms: number, now: number): string {
 }
 
 /** F11: the guild's play history, newest first, loaded 50 at a time as you scroll. */
+const VIA_NOTES: Partial<Record<HistoryEntry["via"], string>> = {
+  dashboard: " (dashboard)",
+  restore: " (resumed after a restart)",
+};
+
+function requestedTitle({ via, requestedBy }: HistoryEntry): string {
+  return via === "autoplay" ? "Autoplay" : `${requestedBy.name}${VIA_NOTES[via] ?? ""}`;
+}
+
 export function HistoryList({
   guildId,
   playKey,
@@ -84,7 +94,7 @@ export function HistoryList({
   if (history.isError) return <Alert severity="error">{history.error.message}</Alert>;
   const entries = history.data.pages.flatMap((page) => page.entries);
   if (entries.length === 0)
-    return <Typography color="text.secondary">Nothing has been played here yet.</Typography>;
+    return <Typography color="textSecondary">Nothing has been played here yet.</Typography>;
   const now = Date.now();
 
   return (
@@ -100,12 +110,7 @@ export function HistoryList({
             spacing={1.5}
             sx={{ alignItems: "center", py: 0.5 }}
           >
-            <Avatar
-              variant="rounded"
-              src={entry.track.artworkUrl ?? undefined}
-              alt=""
-              sx={{ width: 40, height: 40 }}
-            />
+            <Artwork src={entry.track.artworkUrl} size={40} />
             <ListItemText
               primary={entry.track.title}
               secondary={`${entry.track.artists.join(", ")} · ${ago(entry.startedAt, now)}`}
@@ -115,15 +120,15 @@ export function HistoryList({
               }}
               sx={{ minWidth: 0, flex: 1 }}
             />
-            <Tooltip
-              title={`${entry.requestedBy.name}${entry.via === "dashboard" ? " (dashboard)" : entry.via === "restore" ? " (resumed after a restart)" : ""}`}
-            >
+            <Tooltip title={requestedTitle(entry)}>
               <Avatar
-                src={entry.requestedBy.avatarUrl ?? undefined}
-                alt={entry.requestedBy.name}
-                sx={{ width: 24, height: 24 }}
+                src={
+                  entry.via === "autoplay" ? undefined : (entry.requestedBy.avatarUrl ?? undefined)
+                }
+                alt={requestedTitle(entry)}
+                sx={{ width: 24, height: 24, fontSize: 12 }}
               >
-                {entry.requestedBy.name.slice(0, 1)}
+                {requestedTitle(entry).slice(0, 1)}
               </Avatar>
             </Tooltip>
             {entry.playCount > 1 && (

@@ -4,7 +4,13 @@ import basicInfo from "./__fixtures__/basic-info.json";
 import playlist from "./__fixtures__/playlist.json";
 import songs from "./__fixtures__/search-songs.json";
 import videos from "./__fixtures__/search-videos.json";
-import { type ListItemLike, trackFromBasicInfo, trackFromListItem } from "./mapTrack.ts";
+import {
+  type ListItemLike,
+  type RadioItemLike,
+  trackFromBasicInfo,
+  trackFromListItem,
+  trackFromRadioItem,
+} from "./mapTrack.ts";
 
 // Fixtures are recorded from real youtubei.js 18.2 responses (fields we read only).
 
@@ -54,6 +60,42 @@ describe("trackFromListItem", () => {
   test("skips items that aren't playable", () => {
     expect(trackFromListItem({ title: "no id" })).toBeNull();
     expect(trackFromListItem({ id: "x", title: "an artist", item_type: "artist" })).toBeNull();
+  });
+});
+
+describe("trackFromRadioItem", () => {
+  // The fields we read of a recorded `getUpNext("lYBUbBu4W08")` item.
+  const item: RadioItemLike = {
+    video_id: "i_Q88T1HI_w",
+    title: { toString: () => "Together Forever" },
+    artists: [{ name: "Rick Astley" }],
+    author: "Rick Astley",
+    album: { name: "Whenever You Need Somebody" },
+    duration: { seconds: 206 },
+    thumbnail: [{ url: "https://yt3.googleusercontent.com/x=w60-h60-l90-rj", width: 60 }],
+  };
+
+  test("maps a song", () => {
+    expect(TrackSchema.parse(trackFromRadioItem(item))).toEqual({
+      source: "youtube",
+      sourceId: "i_Q88T1HI_w",
+      title: "Together Forever",
+      artists: ["Rick Astley"],
+      album: "Whenever You Need Somebody",
+      durationMs: 206_000,
+      artworkUrl: "https://yt3.googleusercontent.com/x=w544-h544-l90-rj",
+      url: "https://music.youtube.com/watch?v=i_Q88T1HI_w",
+      isLive: false,
+    });
+  });
+
+  test("unwraps a song that also has a video version", () => {
+    expect(trackFromRadioItem({ primary: item })?.sourceId).toBe("i_Q88T1HI_w");
+  });
+
+  test("skips live streams (years long) and nodes that aren't tracks", () => {
+    expect(trackFromRadioItem({ ...item, duration: { seconds: 121_601_532 } })).toBeNull();
+    expect(trackFromRadioItem({})).toBeNull();
   });
 });
 

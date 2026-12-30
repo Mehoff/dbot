@@ -7,6 +7,7 @@ import type { Track } from "../Track.ts";
 import {
   AudioPipeline,
   PlaybackError,
+  type StreamProblem,
   type StreamSource,
   type TrackEndReason,
 } from "./AudioPipeline.ts";
@@ -111,6 +112,8 @@ function pipeline(ffmpeg: FakeFfmpeg, streams: StreamSource = urlStreams) {
     noSubscriber: NoSubscriberBehavior.Play,
   });
   const events: string[] = [];
+  const problems: StreamProblem[] = [];
+  audio.on("streamProblem", (_t, problem) => problems.push(problem));
   audio.on("trackStart", () => events.push("start"));
   audio.on("trackEnd", (_t, reason) => events.push(`end:${reason}`));
   audio.on("trackError", () => events.push("error"));
@@ -118,7 +121,7 @@ function pipeline(ffmpeg: FakeFfmpeg, streams: StreamSource = urlStreams) {
     new Promise<TrackEndReason>((resolve) =>
       audio.once("trackEnd", (_t, reason) => resolve(reason)),
     );
-  return { audio, events, ended };
+  return { audio, events, problems, ended };
 }
 
 describe("AudioPipeline", () => {
@@ -148,7 +151,7 @@ describe("AudioPipeline", () => {
       { ms: 200, code: 1 },
       { ms: 400, code: 0 },
     ]);
-    const { audio, events, ended } = pipeline(ffmpeg);
+    const { audio, events, problems, ended } = pipeline(ffmpeg);
     const done = ended();
     await audio.play(track(600));
     expect(await done).toBe("finished");
@@ -156,6 +159,9 @@ describe("AudioPipeline", () => {
     const retryArgs = ffmpeg.spawned[1]?.args ?? [];
     expect(Number(retryArgs[retryArgs.indexOf("-ss") + 1])).toBeGreaterThan(0.1);
     expect(events).toEqual(["start", "end:finished"]); // no second trackStart
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ kind: "interrupted" });
+    expect(problems[0]?.detail).toMatch(/^Broke off at 0s of 1s \(fake, ffmpeg exit 1\)/);
     expect(ffmpeg.allExited()).toBe(true);
   });
 
@@ -231,6 +237,20 @@ describe("AudioPipeline", () => {
     const { audio, events } = pipeline(new FakeFfmpeg([]), streams);
     expect(audio.play(track(1000))).rejects.toBeInstanceOf(StreamUnavailableError);
     expect(events).toEqual([]);
+  });
+
+  test("reports that another resolver had to step in", async () => {
+    const fallback = { reason: "bot_check" as const, detail: "a: blocked; b: worked" };
+    const { audio, problems } = pipeline(new FakeFfmpeg([{ ms: 60_000, code: 0 }]), {
+      resolveStream: async () => ({
+        resolver: "b",
+        stream: { kind: "url", url: "https://x" },
+        fallback,
+      }),
+    });
+    await audio.play(track(60_000));
+    expect(problems).toEqual([{ kind: "fallback", ...fallback }]);
+    audio.destroy();
   });
 
   test("a play() that can't resolve leaves the current track playing", async () => {

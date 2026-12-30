@@ -1,10 +1,10 @@
 import { isIPv6 } from "node:net";
 
-const MAX_LENGTH = 500;
+const MAX_LENGTH = 1_000;
 
 /**
  * Error text every guild member may read: no URLs (googlevideo ones carry the server's address and a
- * signature), no IP addresses, one line, at most 500 characters.
+ * signature), no IP addresses, one line, at most 1000 characters.
  */
 export function sanitizeMessage(text: string): string {
   const clean = text

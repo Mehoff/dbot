@@ -17,7 +17,15 @@ import { trackCard } from "./trackCards.ts";
 
 export const PANEL_PREFIX = "player";
 export const QUEUE_PREFIX = "queue";
-export const PANEL_ACTIONS = ["toggle", "skip", "stop", "vol", "loop", "queue"] as const;
+export const PANEL_ACTIONS = [
+  "toggle",
+  "skip",
+  "stop",
+  "vol",
+  "loop",
+  "autoplay",
+  "queue",
+] as const;
 export type PanelAction = (typeof PANEL_ACTIONS)[number];
 /** Volume buttons' step, as the `vol` button's arg. */
 export const VOLUME_STEP = 10;
@@ -81,14 +89,19 @@ function emptyBody({ status, queue }: PlayerSnapshot): string {
   return [subtext("🔈 In voice"), "### Nothing playing", subtext(hint)].join("\n");
 }
 
-function playerLine({ volume, loop, queue }: PlayerSnapshot): string {
+function playerLine({ volume, loop, autoplay, queue }: PlayerSnapshot): string {
   const totalMs = queue.reduce((sum, item) => sum + (item.track.durationMs ?? 0), 0);
   const queued =
     queue.length > 0
       ? `📜 ${countLabel(queue.length, "track")} · ${formatDuration(totalMs)}`
       : "📜 Queue empty";
   return subtext(
-    [`${volume === 0 ? "🔇" : "🔊"} ${volume}%`, LOOP_LABELS[loop], queued].join(" · "),
+    [
+      `${volume === 0 ? "🔇" : "🔊"} ${volume}%`,
+      LOOP_LABELS[loop],
+      ...(autoplay ? ["♾️ Autoplay"] : []),
+      queued,
+    ].join(" · "),
   );
 }
 
@@ -129,6 +142,7 @@ function addPanelButtons(
   const extras = new ActionRowBuilder<ButtonBuilder>().addComponents(
     button("vol", "🔉", `-${VOLUME_STEP}`, `-${VOLUME_STEP}`),
     button("vol", "🔊", `+${VOLUME_STEP}`, `+${VOLUME_STEP}`),
+    button("autoplay", "♾️", `Autoplay: ${snapshot.autoplay ? "on" : "off"}`),
   );
   if (options.boardUrl) {
     extras.addComponents(

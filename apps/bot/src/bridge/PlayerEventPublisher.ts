@@ -24,6 +24,7 @@ const LEAVE_NOTICES: Record<LeaveReason, NoticeCode | null> = {
   idle: "left_idle",
   alone: "left_alone",
   disconnected: "disconnected",
+  connect_failed: "disconnected",
 };
 
 /**

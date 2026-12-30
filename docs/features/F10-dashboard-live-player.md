@@ -52,6 +52,8 @@ notices. All of it is updated live over SSE.
 
 ### Layout
 
+**Superseded by [F20](F20-dashboard-redesign.md)** (two columns, new palette, `SessionControls`, `MiniPlayer`). The record deck stays.
+
 Desktop: one centered column: the now-playing card (record deck + title, progress, controls, volume), then tabs
 **Queue** / **Search** / **History** (F11) under it. Mobile: single column with a bottom tab bar. When nothing is
 playing, the deck is empty and the card says so.

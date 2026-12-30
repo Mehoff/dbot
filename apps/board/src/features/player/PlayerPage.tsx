@@ -1,13 +1,10 @@
 "use client";
 
-import ErrorIcon from "@mui/icons-material/ErrorOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import LibraryMusicIcon from "@mui/icons-material/LibraryMusic";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import QueueMusicIcon from "@mui/icons-material/QueueMusic";
 import SearchIcon from "@mui/icons-material/Search";
 import {
-  Alert,
   BottomNavigation,
   BottomNavigationAction,
   Box,
@@ -16,25 +13,29 @@ import {
   Stack,
   Tab,
   Tabs,
-  Typography,
   useMediaQuery,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { type ReactNode, useCallback, useState } from "react";
-import { ErrorList } from "../errors/ErrorList";
+import { PageHeading } from "../guilds/PageHeading";
 import { HistoryList } from "../history/HistoryList";
+import { ArtworkGlow } from "./ArtworkGlow";
+import { MiniPlayer } from "./MiniPlayer";
 import { NowPlayingCard } from "./NowPlayingCard";
 import { isInVoice, type PlayerView } from "./playerState";
 import { QueueList } from "./QueueList";
+import { RelatedList } from "./RelatedList";
 import { type EnqueueHandler, SearchPanel } from "./SearchPanel";
+import { SessionControls } from "./SessionControls";
 import { ToastProvider, useToast } from "./Toaster";
 import { TransportControls } from "./TransportControls";
+import type { WithChannel } from "./togglePlay";
 import { usePlayerActions } from "./usePlayerActions";
 import { usePlayerStream } from "./usePlayerStream";
 import { VoiceChannelPicker } from "./VoiceChannelPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
-type SideTab = "queue" | "search" | "history" | "errors";
+type SideTab = "queue" | "search" | "history";
 type Panel = "player" | SideTab;
 
 export function PlayerPage(props: { guildId: string; initial: PlayerView; initialTab?: SideTab }) {
@@ -67,13 +68,19 @@ function Player({
   const [tab, setTab] = useState<SideTab>(
     initialTab ?? (view.snapshot?.current ? "queue" : "search"),
   );
+  const [searchOpened, setSearchOpened] = useState(false);
+  const open = (next: Panel) => {
+    setSearchOpened(next === "search");
+    setPanel(next);
+    if (next !== "player") setTab(next);
+  };
   const [picker, setPicker] = useState<{
     title: string;
     proceed: (channelId: string) => void;
   } | null>(null);
 
   /** In voice: run now. Otherwise ask for a channel first (F10's picker flow). */
-  const withChannel = (title: string, then: (voiceChannelId: string | undefined) => void) => {
+  const withChannel: WithChannel = (title, then) => {
     if (isInVoice(view.snapshot)) then(undefined);
     else setPicker({ title, proceed: then });
   };
@@ -98,10 +105,11 @@ function Player({
   const offline = !view.botOnline;
   const nowPlaying = (
     <NowPlayingCard view={view}>
-      <TransportControls
+      <TransportControls view={view} actions={actions} withChannel={withChannel} />
+      <VolumeSlider view={view} run={run} />
+      <SessionControls
         view={view}
         actions={actions}
-        withChannel={withChannel}
         onMove={() =>
           setPicker({
             title: "Move to…",
@@ -109,12 +117,23 @@ function Player({
           })
         }
       />
-      <VolumeSlider view={view} run={run} />
     </NowPlayingCard>
   );
   const lists: Record<SideTab, ReactNode> = {
-    queue: <QueueList view={view} run={run} />,
-    search: <SearchPanel guildId={guildId} disabled={offline} onEnqueue={onEnqueue} />,
+    queue: (
+      <Stack spacing={3}>
+        <QueueList view={view} run={run} />
+        <RelatedList guildId={guildId} view={view} onEnqueue={onEnqueue} />
+      </Stack>
+    ),
+    search: (
+      <SearchPanel
+        guildId={guildId}
+        disabled={offline}
+        focus={searchOpened}
+        onEnqueue={onEnqueue}
+      />
+    ),
     history: (
       <HistoryList
         guildId={guildId}
@@ -127,72 +146,69 @@ function Player({
         onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
       />
     ),
-    errors: <ErrorList guildId={guildId} lastErrorAt={view.snapshot?.lastError?.at ?? null} />,
   };
 
+  const artwork = view.snapshot?.current?.track.artworkUrl;
+
   return (
-    <Stack spacing={2} sx={{ pb: mobile ? 8 : 0 }}>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ alignItems: "center", justifyContent: "space-between" }}
-      >
-        <Typography variant="h5" component="h1" noWrap>
-          {view.meta?.name ?? "Player"}
-        </Typography>
+    <Stack spacing={2} sx={{ pb: mobile ? 16 : 0 }}>
+      {artwork && <ArtworkGlow src={artwork} />}
+      <PageHeading title={view.meta?.name ?? "Player"} />
+      {connection !== "live" && (
         <Chip
           size="small"
           variant="outlined"
-          color={connection === "live" ? "success" : "warning"}
-          label={
-            connection === "live"
-              ? "Live"
-              : connection === "connecting"
-                ? "Connecting…"
-                : "Reconnecting…"
-          }
+          color="warning"
+          label={connection === "connecting" ? "Connecting…" : "Reconnecting…"}
+          sx={{ alignSelf: "center" }}
         />
-      </Stack>
-      {offline && (
-        <Alert severity="error">The bot is offline. Controls come back when it does.</Alert>
       )}
 
       {mobile ? (
         <>
           {panel === "player" ? nowPlaying : lists[panel]}
           <Paper sx={{ position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 2 }} elevation={3}>
-            <BottomNavigation
-              value={panel}
-              onChange={(_, value: Panel) => setPanel(value)}
-              showLabels
-            >
+            {panel !== "player" && (
+              <MiniPlayer
+                view={view}
+                actions={actions}
+                withChannel={withChannel}
+                onOpen={() => open("player")}
+              />
+            )}
+            <BottomNavigation value={panel} onChange={(_, value: Panel) => open(value)} showLabels>
               <BottomNavigationAction value="player" label="Player" icon={<PlayCircleIcon />} />
               <BottomNavigationAction value="queue" label="Queue" icon={<QueueMusicIcon />} />
               <BottomNavigationAction value="search" label="Search" icon={<SearchIcon />} />
               <BottomNavigationAction value="history" label="History" icon={<HistoryIcon />} />
-              <BottomNavigationAction value="errors" label="Errors" icon={<ErrorIcon />} />
             </BottomNavigation>
           </Paper>
         </>
       ) : (
-        // The deck in the middle, the lists under it.
-        <Stack spacing={4} sx={{ alignItems: "center" }}>
-          <Box sx={{ width: "100%", maxWidth: 560 }}>{nowPlaying}</Box>
-          <Box sx={{ width: "100%", maxWidth: 760 }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 5fr) minmax(0, 6fr)",
+            gap: 4,
+            alignItems: "start",
+          }}
+        >
+          {/* The deck stays in view while a long history scrolls. */}
+          <Box sx={{ position: "sticky", top: 104 }}>{nowPlaying}</Box>
+          <Box>
             <Tabs
               value={tab}
-              onChange={(_, value: SideTab) => setTab(value)}
-              centered
+              onChange={(_, value: SideTab) => open(value)}
+              variant="fullWidth"
               sx={{ mb: 2 }}
             >
-              <Tab value="queue" label="Queue" icon={<LibraryMusicIcon />} iconPosition="start" />
+              <Tab value="queue" label="Queue" icon={<QueueMusicIcon />} iconPosition="start" />
               <Tab value="search" label="Search" icon={<SearchIcon />} iconPosition="start" />
               <Tab value="history" label="History" icon={<HistoryIcon />} iconPosition="start" />
-              <Tab value="errors" label="Errors" icon={<ErrorIcon />} iconPosition="start" />
             </Tabs>
-            <Box>{lists[tab]}</Box>
+            {lists[tab]}
           </Box>
-        </Stack>
+        </Box>
       )}
 
       <VoiceChannelPicker

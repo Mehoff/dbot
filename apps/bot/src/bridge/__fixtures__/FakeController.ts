@@ -67,6 +67,7 @@ export class FakeController implements BridgeController {
     return this.record("skip", [actor, guildId], {
       skipped: queueItem("0192f3a4-5b6c-7d8e-9f01-000000000003"),
       next: null,
+      autoplay: false,
     });
   }
 
@@ -98,6 +99,14 @@ export class FakeController implements BridgeController {
     return this.record("setLoop", [actor, guildId, mode], { mode });
   }
 
+  setAutoplay(
+    actor: Actor,
+    guildId: string,
+    enabled: boolean,
+  ): Promise<Result<{ enabled: boolean }, PlayerError>> {
+    return this.record("setAutoplay", [actor, guildId, enabled], { enabled });
+  }
+
   removeItem(actor: Actor, guildId: string, itemId: string): Promise<Result<void, PlayerError>> {
     return this.record("removeItem", [actor, guildId, itemId], undefined);
   }
@@ -126,6 +135,14 @@ export class FakeController implements BridgeController {
     limit: number,
   ): Promise<Result<Track[], PlayerError>> {
     return this.record("search", [actor, guildId, query, limit], [queueItem("x").track]);
+  }
+
+  related(
+    actor: Actor,
+    guildId: string,
+    track: { source: "youtube"; sourceId: string },
+  ): Promise<Result<Track[], PlayerError>> {
+    return this.record("related", [actor, guildId, track], [queueItem("x").track]);
   }
 
   private async record<T>(

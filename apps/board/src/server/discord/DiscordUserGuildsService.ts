@@ -52,13 +52,10 @@ export class DiscordUserGuildsService {
     this.apiBase = options.apiBase ?? "https://discord.com/api/v10";
   }
 
-  /** `refresh` skips the cache (the "refresh" button, and right after login). */
-  async list(userId: string, options: { refresh?: boolean } = {}): Promise<UserGuild[]> {
-    if (!options.refresh) {
-      const cached = await this.cache.get(keys.userGuilds(userId));
-      const parsed = cached === null ? null : readCached(cached);
-      if (parsed) return parsed;
-    }
+  async list(userId: string): Promise<UserGuild[]> {
+    const cached = await this.cache.get(keys.userGuilds(userId));
+    const parsed = cached === null ? null : readCached(cached);
+    if (parsed) return parsed;
     // Concurrent requests of one user (several tabs, RSC + route) share one Discord call.
     let running = this.inFlight.get(userId);
     if (!running) {

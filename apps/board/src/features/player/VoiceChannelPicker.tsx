@@ -31,7 +31,7 @@ export function VoiceChannelPicker({
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{title}</DialogTitle>
       {channels.length === 0 ? (
-        <Typography sx={{ px: 3, pb: 3 }} color="text.secondary">
+        <Typography sx={{ px: 3, pb: 3 }} color="textSecondary">
           The bot doesn't see any voice channels here.
         </Typography>
       ) : (

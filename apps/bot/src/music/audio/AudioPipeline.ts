@@ -11,6 +11,7 @@ import {
   NoSubscriberBehavior,
   StreamType,
 } from "@discordjs/voice";
+import type { UnavailableReason } from "@hovorylka/shared";
 import type { Logger } from "../../core/Logger.ts";
 import { type ChildProcessHandle, type ProcessRunner, readTail } from "../../core/ProcessRunner.ts";
 import type { ResolvedStream } from "../streams/StreamResolver.ts";
@@ -21,10 +22,18 @@ import { buildFfmpegArgs } from "./ffmpegArgs.ts";
 /** `interrupted`: the bot left voice mid-track (the track goes back to the queue). */
 export type TrackEndReason = "finished" | "skipped" | "stopped" | "interrupted" | "error";
 
+/** Something the listeners may not even notice, for the logs page (F18). `detail` is technical text. */
+export type StreamProblem =
+  /** The audio broke off, and the pipeline is about to try again from the same position. */
+  | { kind: "interrupted"; detail: string }
+  /** The preferred way to get the audio failed (`reason`), another one worked. */
+  | { kind: "fallback"; reason: UnavailableReason; detail: string };
+
 export interface AudioPipelineEvents {
   trackStart: [track: Track];
   trackEnd: [track: Track, reason: TrackEndReason];
   trackError: [track: Track, error: Error];
+  streamProblem: [track: Track, problem: StreamProblem];
 }
 
 export interface PlayOptions {
@@ -68,6 +77,7 @@ interface Playing {
   ffmpeg: ChildProcessHandle;
   ffmpegStderr: Promise<string>;
   stream: ResolvedStream;
+  resolver: string;
   abort: AbortController;
   started: boolean;
   retried: boolean;
@@ -187,7 +197,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
     } finally {
       if (this.pending === abort) this.pending = null;
     }
-    const { stream, resolver } = resolved;
+    const { stream, resolver, fallback } = resolved;
     if (generation !== this.generation) {
       // play()/stop() was called while we were resolving.
       if (stream.kind === "pipe") stream.dispose();
@@ -225,6 +235,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
       ffmpeg,
       ffmpegStderr,
       stream,
+      resolver,
       abort,
       started: previous?.generation === generation ? previous.started : false,
       retried,
@@ -236,6 +247,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
       "ffmpeg started",
     );
     this.player.play(resource);
+    if (fallback) this.emit("streamProblem", track, { kind: "fallback", ...fallback });
     return { resolver };
   }
 
@@ -266,12 +278,14 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
 
     const stderr = await current.ffmpegStderr.catch(() => "");
     const log = this.deps.logger.child({ sourceId: current.track.sourceId });
+    const detail = describeBreak(current, position, exitCode, stderr);
     if (!current.retried) {
       // URL expiry, a transient 403 or a network blip: re-resolve and continue where we were.
       log.warn(
         { position, exitCode, stderr },
         "Stream ended early, retrying from the current position",
       );
+      this.emit("streamProblem", current.track, { kind: "interrupted", detail });
       this.cleanup(current);
       try {
         await this.start(current.track, position, generation, true);
@@ -282,7 +296,7 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
         return;
       }
     }
-    this.fail(current, new PlaybackError(stderr || `Stream ended early (ffmpeg exit ${exitCode})`));
+    this.fail(current, new PlaybackError(detail));
   }
 
   private fail(playing: Playing, error: unknown): void {
@@ -308,4 +322,17 @@ export class AudioPipeline extends EventEmitter<AudioPipelineEvents> {
     playing.ffmpeg.kill();
     if (playing.stream.kind === "pipe") playing.stream.dispose();
   }
+}
+
+function describeBreak(
+  { track, resolver, playerError }: Playing,
+  positionMs: number,
+  exitCode: number | null,
+  stderr: string,
+): string {
+  const seconds = (ms: number) => `${Math.round(ms / 1_000)}s`;
+  const length = track.durationMs === null ? "a live stream" : seconds(track.durationMs);
+  const exit = exitCode === null ? "ffmpeg still running" : `ffmpeg exit ${exitCode}`;
+  const causes = [playerError?.message, stderr.trim()].filter(Boolean).join("; ");
+  return `Broke off at ${seconds(positionMs)} of ${length} (${resolver}, ${exit})${causes && `: ${causes}`}`;
 }

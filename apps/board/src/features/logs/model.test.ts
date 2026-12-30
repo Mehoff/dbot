@@ -15,6 +15,8 @@ describe("describeEntry", () => {
     );
     expect(describeEntry({ type: "warp_reset", code: "new" })).toBe("YouTube connection reset");
     expect(describeEntry({ type: "track_failed", code: null })).toBe("Track failed");
+    expect(describeEntry({ type: "voice_left", code: "alone" })).toBe("Nobody was listening.");
+    expect(describeEntry({ type: "stream_fallback", code: "bot_check" })).toContain("another one");
     expect(describeEntry({ type: "track_failed", code: "constructor" })).toBe("Track failed");
   });
 });

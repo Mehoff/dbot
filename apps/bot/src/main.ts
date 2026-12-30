@@ -15,6 +15,7 @@ import { RedisConnection } from "./core/RedisConnection.ts";
 import { CommandRegistry } from "./discord/commands/CommandRegistry.ts";
 import { EightBallCommand } from "./discord/commands/fun/EightBallCommand.ts";
 import { PingCommand } from "./discord/commands/fun/PingCommand.ts";
+import { AutoplayCommand } from "./discord/commands/music/AutoplayCommand.ts";
 import { ClearCommand } from "./discord/commands/music/ClearCommand.ts";
 import { JoinCommand } from "./discord/commands/music/JoinCommand.ts";
 import { LeaveCommand } from "./discord/commands/music/LeaveCommand.ts";
@@ -42,10 +43,12 @@ import { NowPlayingPanelManager } from "./discord/panel/NowPlayingPanelManager.t
 import { DiscordPanelMessenger } from "./discord/panel/PanelMessenger.ts";
 import { PlayPrompts } from "./discord/prompts/PlayPrompts.ts";
 import { BotEventRecorder } from "./events-log/BotEventRecorder.ts";
-import { BotEventRepository } from "./events-log/BotEventRepository.ts";
+import { type BotEvent, BotEventRepository } from "./events-log/BotEventRepository.ts";
+import { YouTubeFailures } from "./events-log/YouTubeFailures.ts";
 import { PlayHistoryRecorder } from "./history/PlayHistoryRecorder.ts";
 import { PlayHistoryRepository } from "./history/PlayHistoryRepository.ts";
 import { BinaryCheck } from "./music/audio/BinaryCheck.ts";
+import { RelatedCache } from "./music/related/RelatedCache.ts";
 import { SearchCache } from "./music/search/SearchCache.ts";
 import { MusicSourceRegistry } from "./music/sources/MusicSourceRegistry.ts";
 import { InnertubeProvider } from "./music/sources/youtube/InnertubeProvider.ts";
@@ -61,6 +64,7 @@ import { WarpResetter } from "./music/warp/WarpResetter.ts";
 import { WarpSchedule } from "./music/warp/WarpSchedule.ts";
 import { PlayerRecoveryService } from "./persistence/PlayerRecoveryService.ts";
 import { PlayerStateStore } from "./persistence/PlayerStateStore.ts";
+import { Autoplay } from "./player/Autoplay.ts";
 import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
 import { IdleWatcher } from "./player/IdleWatcher.ts";
 import { PlayerController } from "./player/PlayerController.ts";
@@ -94,6 +98,7 @@ export function buildApp(config: Config, logger: Logger): App {
     [new YouTubeMusicSource(innertube, config.youtube.maxPlaylistTracks, musicLogger)],
     "youtube",
     new SearchCache(redis, musicLogger),
+    new RelatedCache(redis, musicLogger),
   );
   const resolvers: StreamResolver[] = [
     new YoutubeiStreamResolver(innertube, config.youtube.clients, musicLogger),
@@ -121,14 +126,15 @@ export function buildApp(config: Config, logger: Logger): App {
 
   // Postgres: written only here. Off without DATABASE_URL; never blocks playback.
   const database = config.databaseUrl ? createDatabase(config.databaseUrl) : null;
-  // Error log (F18): recorded by the players below and by WARP resets.
+  // Logs page (F18): players, WARP resets, failed YouTube lookups, autoplay.
   const botEvents = database
     ? new BotEventRecorder(
         new BotEventRepository(database),
         logger.child({ component: "events-log" }),
-        { newId },
+        { newId, version: packageJson.version },
       )
     : null;
+  const record = (event: BotEvent) => botEvents?.record(event);
 
   // WARP resets (F17): only when YouTube traffic goes through our WARP container.
   const warpLogger = logger.child({ component: "warp" });
@@ -141,7 +147,7 @@ export function buildApp(config: Config, logger: Logger): App {
           innertube.reset();
           streams.forgetFailures();
         },
-        record: (event) => botEvents?.record(event),
+        record,
         logger: warpLogger,
       })
     : null;
@@ -160,7 +166,8 @@ export function buildApp(config: Config, logger: Logger): App {
     },
     playerLogger,
   );
-  const controller = new PlayerController(client, players, sources, playerLogger);
+  const failures = new YouTubeFailures(record);
+  const controller = new PlayerController(client, players, sources, failures, playerLogger);
   const idle = new IdleWatcher(
     (guildId, channelId) => {
       const channel = client.guilds.cache.get(guildId)?.channels.cache.get(channelId);
@@ -170,6 +177,8 @@ export function buildApp(config: Config, logger: Logger): App {
     playerLogger,
   );
   players.on("created", (player) => idle.watch(player));
+  const autoplay = new Autoplay((track) => sources.related(track), record, playerLogger);
+  players.on("created", (player) => autoplay.watch(player));
 
   // Play history (F11).
   const history = database
@@ -235,7 +244,8 @@ export function buildApp(config: Config, logger: Logger): App {
     .register(new MoveCommand(controller))
     .register(new ShuffleCommand(controller))
     .register(new ClearCommand(controller))
-    .register(new LoopCommand(controller));
+    .register(new LoopCommand(controller))
+    .register(new AutoplayCommand(controller));
 
   const components = new ComponentRegistry()
     .register(new PlayerButtonHandler(controller))

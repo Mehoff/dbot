@@ -20,12 +20,14 @@ export class GuildOverviewService {
     private readonly access: Access,
     private readonly bridge: OverviewBridge,
     private readonly clientId: string,
+    /** Where Discord returns to from a bot invite. */
+    private readonly inviteReturnUrl: string,
   ) {}
 
-  async load(user: SessionUser, options: { refresh?: boolean } = {}): Promise<GuildOverview> {
-    // Accessible first: with `refresh` it refetches the user's guilds, and invitable reuses that cache.
+  async load(user: SessionUser): Promise<GuildOverview> {
+    // Accessible first: it fills the cache of the user's guilds, and invitable reuses it.
     const [guilds, botOnline] = await Promise.all([
-      this.access.listAccessibleGuilds(user, options),
+      this.access.listAccessibleGuilds(user),
       this.bridge.isBotOnline(),
     ]);
     const [invitable, snapshots] = await Promise.all([
@@ -39,9 +41,9 @@ export class GuildOverviewService {
       ),
       invitable: invitable.map((guild: GuildSummary) => ({
         ...guild,
-        inviteUrl: botInviteUrl(this.clientId, guild.id),
+        inviteUrl: botInviteUrl(this.clientId, this.inviteReturnUrl, guild.id),
       })),
-      inviteUrl: botInviteUrl(this.clientId),
+      inviteUrl: botInviteUrl(this.clientId, this.inviteReturnUrl),
     };
   }
 }

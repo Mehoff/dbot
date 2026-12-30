@@ -17,6 +17,7 @@ describe("keys", () => {
 
   test("namespaces caches under cache:", () => {
     expect(keys.searchCache("abc")).toBe("hovorylka:cache:search:abc");
+    expect(keys.relatedCache("youtube", "abc")).toBe("hovorylka:cache:related:youtube:abc");
   });
 
   test("gives every key a distinct name", () => {
@@ -32,6 +33,7 @@ describe("keys", () => {
       keys.commands(),
       keys.replies(GUILD_ID),
       keys.searchCache(GUILD_ID),
+      keys.relatedCache("youtube", GUILD_ID),
       keys.userGuilds(GUILD_ID),
       keys.auth(GUILD_ID),
     ];

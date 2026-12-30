@@ -17,11 +17,13 @@ export type BridgeController = Pick<
   | "join"
   | "setVolume"
   | "setLoop"
+  | "setAutoplay"
   | "removeItem"
   | "moveItem"
   | "shuffle"
   | "clear"
   | "search"
+  | "related"
 >;
 
 /** Runs one command. The `ok` value is the reply's `data` (`BRIDGE_RESULT_SCHEMAS`). */
@@ -60,6 +62,8 @@ export async function dispatchCommand(
       return controller.setVolume(actor, guildId, action.volume);
     case "setLoop":
       return controller.setLoop(actor, guildId, action.mode);
+    case "setAutoplay":
+      return controller.setAutoplay(actor, guildId, action.enabled);
     case "queueRemove":
       return controller.removeItem(actor, guildId, action.itemId);
     case "queueMove":
@@ -71,6 +75,10 @@ export async function dispatchCommand(
     case "search": {
       const result = await controller.search(actor, guildId, action.query, action.limit);
       return result.ok ? ok({ tracks: result.value } satisfies BridgeResults["search"]) : result;
+    }
+    case "related": {
+      const result = await controller.related(actor, guildId, action.track);
+      return result.ok ? ok({ tracks: result.value } satisfies BridgeResults["related"]) : result;
     }
   }
 }

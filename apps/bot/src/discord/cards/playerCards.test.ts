@@ -89,15 +89,20 @@ describe("playResultCard", () => {
 
 describe("skipCard / stopCard", () => {
   test("skip names the skipped track and what's next", () => {
-    const [card] = render(skipCard({ skipped: item("a"), next: item("b") }));
+    const [card] = render(skipCard({ skipped: item("a"), next: item("b"), autoplay: false }));
     expect(texts(card as Json)).toEqual([
       "⏭️ Skipped **Artist – Title a**\n-# Up next: Artist – Title b",
     ]);
   });
 
   test("skip on the last track says the queue is empty", () => {
-    const [card] = render(skipCard({ skipped: item("a"), next: null }));
+    const [card] = render(skipCard({ skipped: item("a"), next: null, autoplay: false }));
     expect(texts(card as Json)[0]).toEndWith("-# The queue is empty");
+  });
+
+  test("skip on the last track with autoplay on says a song is coming", () => {
+    const [card] = render(skipCard({ skipped: item("a"), next: null, autoplay: true }));
+    expect(texts(card as Json)[0]).toEndWith("-# ♾️ Autoplay is picking the next song");
   });
 
   test("stop says how many tracks were cleared", () => {

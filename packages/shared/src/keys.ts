@@ -31,4 +31,7 @@ export const keys = {
   auth: (key: string) => `${PREFIX}:auth:${key}`,
   /** Cached search results for one (source, query, limit). `hash` is computed by the caller. */
   searchCache: (hash: string) => `${PREFIX}:cache:search:${hash}`,
+  /** STRING, JSON: songs similar to one track, TTL 2h, shared by all guilds (bot-only, F21). */
+  relatedCache: (source: string, sourceId: string) =>
+    `${PREFIX}:cache:related:${source}:${sourceId}`,
 } as const;

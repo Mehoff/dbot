@@ -7,7 +7,7 @@ import { controlPlayer } from "./actions";
 import { type PlayerView, playerQueryKey } from "./playerState";
 import { useToast } from "./Toaster";
 
-type ControlAction = Exclude<BridgeAction, { type: "search" }>;
+type ControlAction = Exclude<BridgeAction, { type: "search" | "related" }>;
 
 /**
  * Sends player commands. `optimistic` patches the cache at once and is rolled back on failure

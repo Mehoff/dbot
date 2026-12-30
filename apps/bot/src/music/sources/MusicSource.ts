@@ -23,4 +23,6 @@ export interface MusicSource {
   /** Metadata for a known id (e.g. a dashboard search result). Throws `StreamUnavailableError`. */
   getTrack(sourceId: string): Promise<Track>;
   search(query: string, limit: number): Promise<Track[]>;
+  /** Songs similar to a track, best first, without the track itself. Empty when there are none. */
+  related(sourceId: string): Promise<Track[]>;
 }

@@ -95,16 +95,16 @@ describe("DiscordUserGuildsService", () => {
     await expect(service.list(USER)).rejects.toBeInstanceOf(AuthExpiredError);
   });
 
-  test("refresh bypasses the cache; concurrent loads share one call; forget clears it", async () => {
+  test("concurrent loads share one call; forget clears the cache", async () => {
     const { service, cache, urls } = setup([
       () => json(200, [guild(1)]),
       () => json(200, [guild(2)]),
     ]);
     await Promise.all([service.list(USER), service.list(USER)]);
     expect(urls).toHaveLength(1);
-    expect(await service.list(USER, { refresh: true })).toEqual([guild(2)]);
     await service.forget(USER);
     expect(cache.values.size).toBe(0);
+    expect(await service.list(USER)).toEqual([guild(2)]);
   });
 
   test("a corrupt cache entry is a miss", async () => {

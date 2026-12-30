@@ -25,7 +25,9 @@ export function trackCard({ tone, heading, item, meta = [] }: TrackCardOptions):
   const parts = [
     `⏱ ${durationLabel(track)}`,
     ...meta,
-    `Requested by ${userMention(item.requestedBy.userId)}`,
+    item.requestedBy.origin === "autoplay"
+      ? "♾️ Autoplay"
+      : `Requested by ${userMention(item.requestedBy.userId)}`,
   ];
   return addBody(container(tone), body, track.artworkUrl)
     .addSeparatorComponents(divider())

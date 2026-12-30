@@ -21,6 +21,8 @@ export interface ChainOptions {
 export interface ChainResult {
   stream: ResolvedStream;
   resolver: string;
+  /** Set when earlier resolvers failed for this track before this one worked. */
+  fallback?: { reason: UnavailableReason; detail: string };
 }
 
 /** `blocked`: every resolver got a bot check. `unknown`: it failed for any other reason. */
@@ -57,6 +59,8 @@ export class StreamResolverChain {
 
   async resolveStream(track: Track, signal: AbortSignal): Promise<ChainResult> {
     const errors: StreamUnavailableError[] = [];
+    /** What each resolver did, for the logs page. */
+    const notes: string[] = [];
     const log = this.logger.child({ source: track.source, sourceId: track.sourceId });
 
     for (const resolver of this.resolvers) {
@@ -65,6 +69,7 @@ export class StreamResolverChain {
       const memoKey = `${resolver.name}\0${track.source}:${track.sourceId}`;
       if (this.recentlyFailed(memoKey)) {
         log.debug({ resolver: resolver.name }, "Skipping resolver that recently failed");
+        notes.push(`${resolver.name}: skipped, it failed for this track minutes ago`);
         continue;
       }
 
@@ -73,11 +78,16 @@ export class StreamResolverChain {
         const hints = { priorReasons: errors.map((error) => error.reason) };
         const stream = await this.attempt(resolver, track, signal, hints);
         log.info({ resolver: resolver.name, ms: this.now() - started }, "Stream resolved");
-        return { stream, resolver: resolver.name };
+        const [first] = errors;
+        if (!first) return { stream, resolver: resolver.name };
+        notes.push(`${resolver.name}: worked${this.since(started)}`);
+        const fallback = { reason: first.reason, detail: notes.join("; ") };
+        return { stream, resolver: resolver.name, fallback };
       } catch (error) {
         if (signal.aborted) throw signal.reason;
         const unavailable = toStreamUnavailable(error);
         errors.push(unavailable);
+        notes.push(`${resolver.name}: ${unavailable.message}${this.since(started)}`);
         // A bot check is about our address, not about this resolver and video.
         if (unavailable.reason !== "bot_check") this.rememberFailure(memoKey);
         log.warn(
@@ -86,7 +96,13 @@ export class StreamResolverChain {
         );
       }
     }
-    throw mostSpecific(errors);
+    const cause = mostSpecific(errors);
+    // The reason comes from one resolver, the text from all of them.
+    throw new StreamUnavailableError(cause.reason, notes.join("; ") || cause.message, { cause });
+  }
+
+  private since(started: number): string {
+    return ` (${((this.now() - started) / 1_000).toFixed(1)}s)`;
   }
 
   /** Whether YouTube serves this address, tested with `track`. Neither uses nor changes the failure memo. */

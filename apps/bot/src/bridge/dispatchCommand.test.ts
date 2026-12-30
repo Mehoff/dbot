@@ -30,11 +30,17 @@ describe("dispatchCommand", () => {
     [{ type: "join", voiceChannelId: "111111111111111111" }, "join", ["111111111111111111"]],
     [{ type: "setVolume", volume: 80 }, "setVolume", [80]],
     [{ type: "setLoop", mode: "queue" }, "setLoop", ["queue"]],
+    [{ type: "setAutoplay", enabled: true }, "setAutoplay", [true]],
     [{ type: "queueRemove", itemId: ITEM_ID }, "removeItem", [ITEM_ID]],
     [{ type: "queueMove", itemId: ITEM_ID, toIndex: 2 }, "moveItem", [ITEM_ID, 2]],
     [{ type: "queueShuffle" }, "shuffle", []],
     [{ type: "queueClear" }, "clear", []],
     [{ type: "search", query: "rick", limit: 5 }, "search", ["rick", 5]],
+    [
+      { type: "related", track: { source: "youtube", sourceId: "a" } },
+      "related",
+      [{ source: "youtube", sourceId: "a" }],
+    ],
   ];
 
   for (const [action, method, args] of routes) {
@@ -79,6 +85,10 @@ describe("dispatchCommand", () => {
       [BRIDGE_RESULT_SCHEMAS.skip, { type: "skip" }],
       [BRIDGE_RESULT_SCHEMAS.stop, { type: "stop" }],
       [BRIDGE_RESULT_SCHEMAS.search, { type: "search", query: "rick", limit: 5 }],
+      [
+        BRIDGE_RESULT_SCHEMAS.related,
+        { type: "related", track: { source: "youtube", sourceId: "a" } },
+      ],
     ] as const;
     for (const [schema, action] of checks) {
       const result = await dispatchCommand(controller, command(action));

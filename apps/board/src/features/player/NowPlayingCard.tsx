@@ -4,12 +4,13 @@ import { Avatar, Box, Card, CardContent, LinearProgress, Stack, Typography } fro
 import type { ReactNode } from "react";
 import type { PlayerView } from "./playerState";
 import { formatTime } from "./playerState";
+import { requester } from "./requester";
 import { Turntable } from "./Turntable";
 import { usePlaybackPosition } from "./usePlaybackPosition";
 
 /**
- * The record deck, then title, a read-only progress bar (no seeking in iteration 1), requester,
- * and the controls passed as `children`.
+ * The record deck, then title, a requester, a read-only progress bar (no seeking in
+ * iteration 1), and the controls passed as `children`.
  */
 export function NowPlayingCard({ view, children }: { view: PlayerView; children: ReactNode }) {
   const { snapshot } = view;
@@ -41,14 +42,31 @@ export function NowPlayingCard({ view, children }: { view: PlayerView; children:
               >
                 {item.track.title}
               </Typography>
-              <Typography color="text.secondary" noWrap>
+              <Typography color="textSecondary" noWrap>
                 {[item.track.artists.join(", "), item.track.album].filter(Boolean).join(" · ")}
               </Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: "center", justifyContent: "center", mt: 1 }}
+              >
+                <Avatar
+                  src={requester(item.requestedBy).avatarUrl}
+                  sx={{ width: 20, height: 20, fontSize: 11 }}
+                >
+                  {requester(item.requestedBy).name.slice(0, 1)}
+                </Avatar>
+                <Typography variant="caption" color="textSecondary">
+                  {item.requestedBy.origin === "autoplay"
+                    ? "Picked by autoplay"
+                    : `Requested by ${item.requestedBy.displayName}`}
+                </Typography>
+              </Stack>
             </Box>
           ) : (
             <Box sx={{ textAlign: "center" }}>
               <Typography variant="h6">Nothing playing</Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="textSecondary">
                 {(snapshot?.queue.length ?? 0) > 0
                   ? `${snapshot?.queue.length} songs are waiting in the queue.`
                   : "Search for a song to start."}
@@ -67,11 +85,13 @@ export function NowPlayingCard({ view, children }: { view: PlayerView; children:
                   variant="determinate"
                   value={duration > 0 ? (position / duration) * 100 : 0}
                   aria-label="Progress"
-                  sx={{ height: 6, borderRadius: 3 }}
+                  sx={{ height: 4, borderRadius: 2 }}
                 />
                 <Stack direction="row" sx={{ justifyContent: "space-between", mt: 0.5 }}>
-                  <Typography variant="caption">{formatTime(position)}</Typography>
-                  <Typography variant="caption">
+                  <Typography variant="caption" color="textSecondary">
+                    {formatTime(position)}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
                     -{formatTime(Math.max(0, duration - position))}
                   </Typography>
                 </Stack>
@@ -79,21 +99,6 @@ export function NowPlayingCard({ view, children }: { view: PlayerView; children:
             ))}
 
           {children}
-
-          {item && (
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: "center", justifyContent: "center" }}
-            >
-              <Avatar src={item.requestedBy.avatarUrl} sx={{ width: 24, height: 24 }}>
-                {item.requestedBy.displayName.slice(0, 1)}
-              </Avatar>
-              <Typography variant="caption" color="text.secondary">
-                Requested by {item.requestedBy.displayName}
-              </Typography>
-            </Stack>
-          )}
         </Stack>
       </CardContent>
     </Card>

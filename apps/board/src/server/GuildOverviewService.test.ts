@@ -37,8 +37,8 @@ function setup(botOnline: boolean) {
   const calls: string[] = [];
   const service = new GuildOverviewService(
     {
-      listAccessibleGuilds: async (_user, options) => {
-        calls.push(`accessible refresh=${Boolean(options?.refresh)}`);
+      listAccessibleGuilds: async () => {
+        calls.push("accessible");
         return accessible;
       },
       listInvitableGuilds: async () => {
@@ -48,6 +48,7 @@ function setup(botOnline: boolean) {
     },
     { isBotOnline: async () => botOnline, getSnapshots: async (ids) => ids.map(() => snapshot) },
     "999999999999999999",
+    "https://board.example/api/guilds/added",
   );
   return { service, calls };
 }
@@ -55,7 +56,7 @@ function setup(botOnline: boolean) {
 describe("GuildOverviewService", () => {
   test("cards from snapshots + meta, invites per guild, accessible loaded first", async () => {
     const { service, calls } = setup(true);
-    const overview = await service.load(user, { refresh: true });
+    const overview = await service.load(user);
     expect(overview.guilds).toEqual([
       {
         id: A,
@@ -69,7 +70,7 @@ describe("GuildOverviewService", () => {
     ]);
     expect(overview.invitable[0]?.inviteUrl).toContain(`guild_id=${C}`);
     expect(overview.inviteUrl).not.toContain("guild_id");
-    expect(calls).toEqual(["accessible refresh=true", "invitable"]);
+    expect(calls).toEqual(["accessible", "invitable"]);
   });
 
   test("bot offline marks every card offline", async () => {

@@ -37,6 +37,8 @@ export class WarpResetter {
   private running: Promise<boolean> | null = null;
   private lastSuccessAt = Number.NEGATIVE_INFINITY;
   private lastReconnectAt = Number.NEGATIVE_INFINITY;
+  /** The pause already recorded as `postponed`: every track runs into it. */
+  private recordedPause: number | null = null;
   private readonly now: () => number;
 
   constructor(private readonly deps: WarpResetterDeps) {
@@ -98,6 +100,16 @@ export class WarpResetter {
         { trigger, nextAllowedAt },
         "YouTube blocks the WARP address, too early to reset",
       );
+      if (trigger === "on_demand" && this.recordedPause !== previous.nextAllowedAt) {
+        this.recordedPause = previous.nextAllowedAt;
+        this.deps.record({
+          guildId: null,
+          type: "warp_reset",
+          level: "error",
+          code: "postponed",
+          message: `Next attempt possible after ${nextAllowedAt}`,
+        });
+      }
       return false;
     }
     // Before touching WARP: a crash halfway must not turn into a reset loop.
@@ -118,7 +130,7 @@ export class WarpResetter {
       type: "warp_reset",
       level: outcome === "ok" ? "info" : "error",
       code: outcome,
-      message: `${trigger === "scheduled" ? "Scheduled" : "On demand"}, ${Math.round(ms / 1_000)}s, addresses tried: ${Math.max(0, addresses.length - 1)}`,
+      message: `${trigger === "scheduled" ? "Scheduled" : "On demand"}, ${Math.round(ms / 1_000)}s, addresses tried: ${Math.max(0, addresses.length - 1)}${error ? `, ${error instanceof Error ? error.message : String(error)}` : ""}`,
       details,
     });
     return outcome === "ok";

@@ -3,6 +3,7 @@
  * be tested against recorded fixtures without the (huge, class-based) youtubei.js types.
  */
 import type { Track } from "../../Track.ts";
+import { watchUrl } from "../../watchUrl.ts";
 
 export interface ThumbnailLike {
   url: string;
@@ -22,6 +23,19 @@ export interface ListItemLike {
   duration?: { seconds?: number };
   thumbnail?: { contents?: ThumbnailLike[] };
   badges?: unknown[];
+}
+
+/** A `PlaylistPanelVideo` from `music.getUpNext`, or a wrapper around one. */
+export interface RadioItemLike {
+  primary?: RadioItemLike | null;
+  video_id?: string;
+  /** youtubei.js `Text`. */
+  title?: { toString(): string };
+  artists?: { name: string }[];
+  author?: string;
+  album?: { name?: string };
+  duration?: { seconds?: number };
+  thumbnail?: ThumbnailLike[];
 }
 
 /** `VideoInfo.basic_info` from `getBasicInfo`. */
@@ -56,6 +70,29 @@ export function trackFromListItem(item: ListItemLike): Track | null {
   };
 }
 
+/** A live stream in a radio has no badge, but its "duration" is its uptime: days or years. */
+const MAX_RADIO_ITEM_SECONDS = 24 * 60 * 60;
+
+/** Null for live streams and for nodes that aren't tracks. */
+export function trackFromRadioItem(item: RadioItemLike): Track | null {
+  if (item.primary) return trackFromRadioItem(item.primary);
+  const title = item.title?.toString();
+  const seconds = item.duration?.seconds;
+  if (!item.video_id || !title || !seconds || seconds > MAX_RADIO_ITEM_SECONDS) return null;
+  const artists = item.artists?.map((artist) => artist.name) ?? (item.author ? [item.author] : []);
+  return {
+    source: "youtube",
+    sourceId: item.video_id,
+    title,
+    artists: artists.map(cleanArtist).filter(Boolean),
+    ...(item.album?.name ? { album: item.album.name } : {}),
+    durationMs: seconds * 1000,
+    ...artwork(item.thumbnail),
+    url: watchUrl(item.video_id),
+    isLive: false,
+  };
+}
+
 export function trackFromBasicInfo(info: BasicInfoLike, videoId: string): Track {
   const isLive = info.is_live ?? false;
   return {
@@ -68,10 +105,6 @@ export function trackFromBasicInfo(info: BasicInfoLike, videoId: string): Track 
     url: watchUrl(info.id ?? videoId),
     isLive,
   };
-}
-
-export function watchUrl(videoId: string): string {
-  return `https://music.youtube.com/watch?v=${videoId}`;
 }
 
 /** "Rick Astley - Topic" (auto-generated music channels) → "Rick Astley". */

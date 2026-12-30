@@ -38,6 +38,7 @@ function setup() {
   let id = 0;
   const recorder = new BotEventRecorder(store, logger, {
     newId: () => `event-${++id}`,
+    version: "1.2.3",
     now: () => NOW,
     sleep: async () => {},
     retryDelaysMs: [1, 1],
@@ -76,6 +77,35 @@ describe("BotEventRecorder", () => {
     ]);
   });
 
+  test("says why the bot left voice", async () => {
+    const { store, recorder, player, voice } = setup();
+    await player.join(CHANNEL_ID);
+    await player.leave("alone");
+    await player.join(CHANNEL_ID);
+    voice.drop();
+    await settle();
+    await recorder.stop();
+    expect(
+      store.rows.map(({ type, level, code, message }) => [type, level, code, message]),
+    ).toEqual([
+      ["voice_left", "info", "alone", null],
+      ["voice_left", "warn", "disconnected", "WebSocketClose, code 4014"],
+    ]);
+  });
+
+  test("stream trouble is recorded with the track, even when playback goes on", async () => {
+    const { store, recorder, audio } = setup();
+    audio.emit("streamProblem", track("a"), { kind: "interrupted", detail: "ffmpeg exit 1" });
+    for (const reason of ["bot_check", "age_restricted"] as const)
+      audio.emit("streamProblem", track("a"), { kind: "fallback", reason, detail: "x" });
+    await recorder.stop();
+    expect(store.rows).toMatchObject([
+      { type: "stream_interrupted", level: "warn", message: "ffmpeg exit 1", track: track("a") },
+      { type: "stream_fallback", level: "warn", code: "bot_check" },
+      { type: "stream_fallback", level: "info", code: "age_restricted" },
+    ]);
+  });
+
   test("messages are sanitized, details are kept as they are", async () => {
     const { store, recorder } = setup();
     recorder.record({
@@ -110,6 +140,9 @@ describe("BotEventRecorder", () => {
   test("start deletes events older than 30 days, and survives a down database", async () => {
     const { store, recorder } = setup();
     await recorder.start();
+    expect(store.rows).toMatchObject([
+      { type: "bot_started", guildId: null, message: "Version 1.2.3" },
+    ]);
     expect(store.deletedBefore).toEqual(new Date(Date.UTC(2026, 10, 20)));
     await recorder.stop();
     store.down = true;

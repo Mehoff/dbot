@@ -3,11 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { type GuildOverview, GuildOverviewSchema } from "./model";
 
-export const OVERVIEW_QUERY_KEY = ["guilds", "overview"] as const;
+const OVERVIEW_QUERY_KEY = ["guilds", "overview"] as const;
 const POLL_MS = 10_000;
 
-export async function fetchOverview(refresh = false): Promise<GuildOverview> {
-  const response = await fetch(`/api/guilds/summary${refresh ? "?refresh=1" : ""}`, {
+async function fetchOverview(): Promise<GuildOverview> {
+  const response = await fetch("/api/guilds/summary", {
     cache: "no-store",
   });
   if (response.status === 401) {
@@ -25,7 +25,7 @@ export async function fetchOverview(refresh = false): Promise<GuildOverview> {
 export function useGuildOverview(initial: GuildOverview) {
   return useQuery({
     queryKey: OVERVIEW_QUERY_KEY,
-    queryFn: () => fetchOverview(),
+    queryFn: fetchOverview,
     initialData: initial,
     initialDataUpdatedAt: Date.now(),
     refetchInterval: POLL_MS,

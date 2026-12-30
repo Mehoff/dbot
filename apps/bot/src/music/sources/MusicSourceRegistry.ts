@@ -1,3 +1,4 @@
+import type { RelatedCache } from "../related/RelatedCache.ts";
 import type { SearchCache } from "../search/SearchCache.ts";
 import type { ResolvedInput, Track, TrackSource } from "../Track.ts";
 import type { MusicSource, ResolveOptions, UrlShape } from "./MusicSource.ts";
@@ -13,6 +14,7 @@ export class MusicSourceRegistry {
     sources: MusicSource[],
     private readonly defaultSource: TrackSource,
     private readonly cache?: SearchCache,
+    private readonly relatedCache?: RelatedCache,
   ) {
     for (const source of sources) {
       if (this.sources.has(source.id)) throw new Error(`Duplicate music source "${source.id}"`);
@@ -55,6 +57,11 @@ export class MusicSourceRegistry {
     const source = this.get(sourceId);
     const load = () => source.search(query, limit);
     return this.cache ? this.cache.getOrLoad(sourceId, query, limit, load) : load();
+  }
+
+  related({ source, sourceId }: { source: TrackSource; sourceId: string }): Promise<Track[]> {
+    const load = () => this.get(source).related(sourceId);
+    return this.relatedCache ? this.relatedCache.getOrLoad(source, sourceId, load) : load();
   }
 
   private get(sourceId: TrackSource): MusicSource {

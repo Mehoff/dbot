@@ -25,6 +25,11 @@ describe("PlayerSnapshotSchema", () => {
     expect(PlayerSnapshotSchema.parse(old).currentStartedAt).toBeNull();
   });
 
+  test("reads a snapshot stored before autoplay existed", () => {
+    const { autoplay: _, ...old } = snapshot;
+    expect(PlayerSnapshotSchema.parse(old).autoplay).toBe(false);
+  });
+
   test("rejects a queue item without a uuid", () => {
     const queue = [{ ...item, id: "1" }];
     expect(PlayerSnapshotSchema.safeParse({ ...snapshot, queue }).success).toBe(false);

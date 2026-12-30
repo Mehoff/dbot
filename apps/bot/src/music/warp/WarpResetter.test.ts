@@ -88,11 +88,13 @@ describe("WarpResetter", () => {
   test("the pause holds across a bot restart, and ends", async () => {
     const first = setup(["blocked"]);
     await first.warp.recover(first.clock.now);
-    const second = setup(["blocked", "blocked", "ok"], first.stored);
+    const second = setup(["blocked", "blocked", "blocked", "ok"], first.stored);
     second.clock.now = first.clock.now + 4 * MINUTE;
     expect(await second.warp.recover(second.clock.now)).toBe(false);
     expect(second.control.calls).toBe(0);
-    expect(second.events).toEqual([]);
+    // Recorded once, not for every track that runs into the pause.
+    await second.warp.recover(second.clock.now);
+    expect(second.events).toMatchObject([{ type: "warp_reset", code: "postponed" }]);
 
     second.clock.now += MINUTE;
     expect(await second.warp.recover(second.clock.now)).toBe(true);

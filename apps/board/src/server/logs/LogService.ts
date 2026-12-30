@@ -1,7 +1,7 @@
-import { type BotEventType, schema } from "@hovorylka/db";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { schema } from "@hovorylka/db";
+import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { ErrorEntry, ErrorPage } from "../../features/errors/model.ts";
+import { type LogEntry, type LogFilter, type LogPage, PROBLEMS } from "../../features/logs/model.ts";
 import { decodeCursor, encodeCursor } from "../../features/history/model.ts";
 
 const { botEvents } = schema;
@@ -26,13 +26,13 @@ type Row = Pick<typeof botEvents.$inferSelect, keyof typeof COLUMNS>;
  * F18: reads `bot_events` (the bot writes it): the guild's own events plus those that concern every
  * guild. Newest first, keyset-paginated on `(created_at, id)`.
  */
-export class ErrorLogService {
+export class LogService {
   constructor(private readonly db: NodePgDatabase<typeof schema>) {}
 
   async list(
     guildId: string,
-    options: { cursor?: string | null; type?: BotEventType | null; limit?: number } = {},
-  ): Promise<ErrorPage> {
+    options: { cursor?: string | null; type?: LogFilter | null; limit?: number } = {},
+  ): Promise<LogPage> {
     const limit = options.limit ?? PAGE_SIZE;
     const after = options.cursor ? decodeCursor(options.cursor) : null;
     const rows = await this.db
@@ -41,7 +41,11 @@ export class ErrorLogService {
       .where(
         and(
           or(eq(botEvents.guildId, guildId), isNull(botEvents.guildId)),
-          options.type ? eq(botEvents.type, options.type) : undefined,
+          options.type === PROBLEMS
+            ? ne(botEvents.level, "info")
+            : options.type
+              ? eq(botEvents.type, options.type)
+              : undefined,
           after
             ? sql`(${botEvents.createdAt}, ${botEvents.id}) < (${new Date(after.startedAt)}, ${after.id})`
             : undefined,
@@ -62,7 +66,7 @@ export class ErrorLogService {
   }
 }
 
-function toEntry({ guildId, source, sourceId, title, createdAt, ...row }: Row): ErrorEntry {
+function toEntry({ guildId, source, sourceId, title, createdAt, ...row }: Row): LogEntry {
   return {
     ...row,
     track: source && sourceId && title ? { source, sourceId, title } : null,
