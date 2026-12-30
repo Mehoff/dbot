@@ -5,7 +5,7 @@ import { schema } from "@hovorylka/db";
 import { inArray } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { ErrorLogService } from "./ErrorLogService.ts";
+import { LogService } from "./LogService.ts";
 
 /**
  * Integration: needs a throwaway Postgres (`bun run dev:infra`) and
@@ -15,9 +15,9 @@ const url = process.env.TEST_DATABASE_URL;
 const A = `8${Date.now()}`.padEnd(18, "0");
 const B = `7${Date.now()}`.padEnd(18, "0");
 
-describe.skipIf(!url)("ErrorLogService (Postgres)", () => {
+describe.skipIf(!url)("LogService (Postgres)", () => {
   let db: NodePgDatabase<typeof schema>;
-  let service: ErrorLogService;
+  let service: LogService;
   const ids: string[] = [];
 
   // In the future, so leftovers in the database can't be newer.
@@ -45,7 +45,7 @@ describe.skipIf(!url)("ErrorLogService (Postgres)", () => {
         new URL("../../../../../packages/db/migrations", import.meta.url),
       ),
     });
-    service = new ErrorLogService(db);
+    service = new LogService(db);
   });
 
   afterAll(async () => {

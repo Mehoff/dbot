@@ -1,25 +1,19 @@
 import { Alert } from "@mui/material";
 import { PlayerPage } from "@/features/player/PlayerPage";
-import { requireSession, withDiscordLogin } from "@/server/auth/session";
-import { ForbiddenError } from "@/server/errors";
 import { services } from "@/server/services";
+import { guildAccessError } from "./guildAccess";
 
-/** Shared by `/guilds/[guildId]` and its `/history` and `/errors`: access check + initial state. */
+/** Shared by `/guilds/[guildId]` and its `/history`: access check + initial state. */
 export async function GuildPlayerLoader({
   params,
   initialTab,
 }: {
   params: Promise<{ guildId: string }>;
-  initialTab?: "history" | "errors";
+  initialTab?: "history";
 }) {
   const { guildId } = await params;
-  const user = await requireSession();
-  try {
-    await withDiscordLogin(() => services().guildAccess.assertCanControl(user, guildId));
-  } catch (error) {
-    if (error instanceof ForbiddenError) return <Alert severity="error">{error.message}</Alert>;
-    throw error;
-  }
+  const denied = await guildAccessError(guildId);
+  if (denied) return <Alert severity="error">{denied}</Alert>;
   const { bridge } = services();
   const [snapshot, meta, botOnline] = await Promise.all([
     bridge.getSnapshot(guildId),

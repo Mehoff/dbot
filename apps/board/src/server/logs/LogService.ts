@@ -1,7 +1,7 @@
 import { type BotEventType, schema } from "@hovorylka/db";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { ErrorEntry, ErrorPage } from "../../features/errors/model.ts";
+import type { LogEntry, LogPage } from "../../features/logs/model.ts";
 import { decodeCursor, encodeCursor } from "../../features/history/model.ts";
 
 const { botEvents } = schema;
@@ -26,13 +26,13 @@ type Row = Pick<typeof botEvents.$inferSelect, keyof typeof COLUMNS>;
  * F18: reads `bot_events` (the bot writes it): the guild's own events plus those that concern every
  * guild. Newest first, keyset-paginated on `(created_at, id)`.
  */
-export class ErrorLogService {
+export class LogService {
   constructor(private readonly db: NodePgDatabase<typeof schema>) {}
 
   async list(
     guildId: string,
     options: { cursor?: string | null; type?: BotEventType | null; limit?: number } = {},
-  ): Promise<ErrorPage> {
+  ): Promise<LogPage> {
     const limit = options.limit ?? PAGE_SIZE;
     const after = options.cursor ? decodeCursor(options.cursor) : null;
     const rows = await this.db
@@ -62,7 +62,7 @@ export class ErrorLogService {
   }
 }
 
-function toEntry({ guildId, source, sourceId, title, createdAt, ...row }: Row): ErrorEntry {
+function toEntry({ guildId, source, sourceId, title, createdAt, ...row }: Row): LogEntry {
   return {
     ...row,
     track: source && sourceId && title ? { source, sourceId, title } : null,

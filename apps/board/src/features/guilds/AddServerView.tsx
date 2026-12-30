@@ -12,8 +12,8 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { BackToServers } from "./BackToServers";
 import type { GuildOverview } from "./model";
+import { PageHeading } from "./PageHeading";
 import { useGuildOverview } from "./useGuildOverview";
 
 /**
@@ -24,7 +24,7 @@ export function AddServerView({ initial }: { initial: GuildOverview }) {
   const { data } = useGuildOverview(initial);
   return (
     <Stack spacing={3} sx={{ maxWidth: 640, mx: "auto" }}>
-      <BackToServers title="Add to a server" />
+      <PageHeading title="Add to a server" />
       <Typography color="textSecondary">
         {data.invitable.length > 0
           ? "Pick one of the servers you manage. Discord will ask you to confirm."

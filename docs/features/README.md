@@ -35,7 +35,7 @@ The architecture must not block any of these.
 | [F15](F15-kept-queue-prompt.md)              | Ask "resume + add, clear + play, or just add?" on `/play`               | bot                    | F04, F07, F14           | Implemented (live check pending) |
 | [F16](F16-rich-reply-cards.md)               | Rich reply cards (Components V2) for every bot message                  | bot                    | F04                     | Implemented (live check pending) |
 | [F17](F17-automatic-warp-reset.md)           | Automatic WARP reset: when YouTube blocks the address, and daily        | bot, shared, infra     | F12, F18                | Implemented (live check pending) |
-| [F18](F18-error-log.md)                      | Error log in the dashboard (Postgres)                                   | db, bot, board         | F08, F10, F11           | Implemented (live check pending) |
+| [F18](F18-error-log.md)                      | Logs in the dashboard (Postgres)                                        | db, bot, board         | F08, F10, F11           | Implemented (live check pending) |
 | [F19](F19-history-repeat-count.md)           | Count back-to-back repeats in play history instead of adding rows       | db, bot, shared, board | F11                     | Implemented (live check pending) |
 | [F20](F20-dashboard-redesign.md)             | Dashboard redesign ("warm vinyl") and holiday decorations               | board                  | F09, F10                | Implemented (live check pending) |
 | [F21](F21-related-tracks.md)                 | Similar songs for the current track                                     | shared, bot, board     | F06, F10, F20           | Implemented (live check pending) |

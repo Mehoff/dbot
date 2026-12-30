@@ -8,10 +8,11 @@ import { displayFont } from "../../theme/theme";
 import { type PublicUser, UserMenu } from "../auth/UserMenu";
 import { Garland } from "../holidays/Garland";
 import { HolidayToggle } from "../holidays/HolidayToggle";
+import { LogsButton } from "../logs/LogsButton";
 import type { GuildOverview } from "./model";
 import { useGuildOverview } from "./useGuildOverview";
 
-/** Top bar (logo, theme, user) + the "bot offline" banner, for every /guilds page. */
+/** Top bar (logo, theme, logs, user) + the "bot offline" banner, for every /guilds page. */
 export function GuildsShell({
   user,
   initial,
@@ -48,6 +49,7 @@ export function GuildsShell({
           <Box sx={{ flex: 1 }} />
           <HolidayToggle />
           <ThemeToggle />
+          <LogsButton />
           <UserMenu user={user} />
         </Toolbar>
         <Garland top="100%" />

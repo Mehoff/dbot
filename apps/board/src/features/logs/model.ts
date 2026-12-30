@@ -1,7 +1,7 @@
 import type { BotEventLevel, BotEventType, WarpResetOutcome } from "@hovorylka/db";
 import { PLAYER_ERROR_MESSAGES } from "@hovorylka/shared";
 
-export interface ErrorEntry {
+export interface LogEntry {
   id: string;
   type: BotEventType;
   level: BotEventLevel;
@@ -14,8 +14,8 @@ export interface ErrorEntry {
   createdAt: number;
 }
 
-export interface ErrorPage {
-  entries: ErrorEntry[];
+export interface LogPage {
+  entries: LogEntry[];
   /** Pass back for the next (older) page; null at the end. */
   nextCursor: string | null;
 }
@@ -34,7 +34,7 @@ const WARP_MESSAGES: Record<WarpResetOutcome, string> = {
 };
 
 /** The user-facing sentence for an entry. Codes from another bot version fall back to the type. */
-export function describeEntry({ type, code }: Pick<ErrorEntry, "type" | "code">): string {
+export function describeEntry({ type, code }: Pick<LogEntry, "type" | "code">): string {
   const messages: Record<string, string> =
     type === "warp_reset" ? WARP_MESSAGES : PLAYER_ERROR_MESSAGES;
   return (code && Object.hasOwn(messages, code) && messages[code]) || EVENT_TYPE_LABELS[type];

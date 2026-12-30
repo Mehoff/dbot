@@ -13,52 +13,36 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { loadErrors } from "./actions";
-import { describeEntry, type ErrorEntry, EVENT_TYPE_LABELS } from "./model";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { loadLogs } from "./actions";
+import { describeEntry, type LogEntry, EVENT_TYPE_LABELS } from "./model";
 
 const LEVEL_COLORS: Record<BotEventLevel, ChipProps["color"]> = {
   info: "default",
   warn: "warning",
   error: "error",
 };
-/** The bot writes the event while it publishes the new state, so give the write a moment. */
-const REFETCH_DELAY_MS = 1_000;
+/** This page has no live stream. The browser only asks while its tab is visible. */
+const REFETCH_MS = 15_000;
 
 const time = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
-/** F18: the guild's error log, newest first. */
-export function ErrorList({
-  guildId,
-  lastErrorAt,
-}: {
-  guildId: string;
-  /** Changes when something fails: the list is refetched to show it. */
-  lastErrorAt: number | null;
-}) {
+/** F18: the guild's log, newest first. */
+export function LogList({ guildId }: { guildId: string }) {
   const [type, setType] = useState<BotEventType | "">("");
-  const queryClient = useQueryClient();
-  const errors = useInfiniteQuery({
-    queryKey: ["errors", guildId, type],
+  const logs = useInfiniteQuery({
+    queryKey: ["logs", guildId, type],
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
-      const result = await loadErrors(guildId, pageParam, type || null);
+      const result = await loadLogs(guildId, pageParam, type || null);
       if (!result.ok) throw new Error(result.message);
       return result.data;
     },
     getNextPageParam: (last) => last.nextCursor,
+    refetchInterval: REFETCH_MS,
   });
-  useEffect(() => {
-    if (lastErrorAt === null) return;
-    const timer = setTimeout(
-      () => void queryClient.invalidateQueries({ queryKey: ["errors", guildId] }),
-      REFETCH_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [lastErrorAt, guildId, queryClient]);
-
-  const entries = errors.data?.pages.flatMap((page) => page.entries) ?? [];
+  const entries = logs.data?.pages.flatMap((page) => page.entries) ?? [];
   return (
     <Stack spacing={1}>
       <TextField
@@ -77,18 +61,18 @@ export function ErrorList({
           </MenuItem>
         ))}
       </TextField>
-      {errors.isPending && <CircularProgress sx={{ m: 2 }} />}
-      {errors.isError && <Alert severity="error">{errors.error.message}</Alert>}
-      {errors.isSuccess && entries.length === 0 && (
-        <Typography color="textSecondary">No errors in the last 30 days.</Typography>
+      {logs.isPending && <CircularProgress sx={{ m: 2 }} />}
+      {logs.isError && <Alert severity="error">{logs.error.message}</Alert>}
+      {logs.isSuccess && entries.length === 0 && (
+        <Typography color="textSecondary">Nothing went wrong in the last 30 days.</Typography>
       )}
       {entries.map((entry) => (
-        <ErrorRow key={entry.id} entry={entry} />
+        <LogRow key={entry.id} entry={entry} />
       ))}
-      {errors.hasNextPage && (
+      {logs.hasNextPage && (
         <Button
-          onClick={() => void errors.fetchNextPage()}
-          loading={errors.isFetchingNextPage}
+          onClick={() => void logs.fetchNextPage()}
+          loading={logs.isFetchingNextPage}
           sx={{ alignSelf: "center" }}
         >
           Load more
@@ -98,7 +82,7 @@ export function ErrorList({
   );
 }
 
-function ErrorRow({ entry }: { entry: ErrorEntry }) {
+function LogRow({ entry }: { entry: LogEntry }) {
   return (
     <Box sx={{ py: 1, borderBottom: 1, borderColor: "divider" }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>

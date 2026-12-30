@@ -1,10 +1,10 @@
-# F18: Error log in the dashboard
+# F18: Logs in the dashboard
 
 **Status:** Implemented (live check pending) · **Apps:** db, bot, board · **Depends on:** F08, F10, F11
 
 ## Goal
 
-Show in the dashboard why music didn't play, without opening the server's logs. Every guild gets an **Errors** tab
+Show in the dashboard why music didn't play, without opening the server's logs. Every guild gets a **Logs** page
 with its failed tracks and stopped players, plus WARP resets (F17), which concern every guild.
 
 ## Locked decisions
@@ -18,7 +18,7 @@ with its failed tracks and stopped players, plus WARP resets (F17), which concer
 
 ## Scope
 
-**In:** the table, the bot's recorder, retention, the Errors tab with paging and a type filter.
+**In:** the table, the bot's recorder, retention, the Logs page with paging and a type filter.
 
 **Out:** live updates over SSE, alerts, search, export, a page across all guilds.
 
@@ -60,10 +60,11 @@ index (created_at)                        -- retention
 
 ### Board
 
-- `BotEventService.list(guildId, { cursor, type, limit = 50 })`: `guild_id = $1 OR guild_id IS NULL`, keyset on
+- `LogService.list(guildId, { cursor, type, limit = 50 })`: `guild_id = $1 OR guild_id IS NULL`, keyset on
   `(created_at, id)`. It selects columns explicitly, without `details`.
-- Server action `loadErrors`, guarded by `assertCanControl` like `loadHistory`.
-- **Errors** tab (since [F20](F20-dashboard-redesign.md) opened from History → Error log) on the player page and the route `/guilds/[guildId]/errors`. A row shows the time, the track, the text from
+- Server action `loadLogs`, guarded by `assertCanControl` like `loadHistory`.
+- **Logs** page at `/guilds/[guildId]/logs`, opened from the icon next to the user menu. The icon shows only inside a server, because
+  the logs belong to one. (Until F22 this was an Errors tab on the player page.) A row shows the time, the track, the text from
   `PLAYER_ERROR_MESSAGES` for its code, and the technical message behind a "Details" toggle.
 
 ## Implementation steps
@@ -71,19 +72,19 @@ index (created_at)                        -- retention
 1. [x] Schema + migration.
 2. [x] `GuildPlayer`: technical text in `trackFailed`, events for a stopped player and a failed voice connect.
 3. [x] Repository, recorder, sanitizer, retention, wiring in `buildApp`.
-4. [x] Board service, action, Errors tab and route.
+4. [x] Board service, action and page.
 5. [x] Update both apps' `CLAUDE.md`.
 
 ## As built
 
 - Migration `0002_bot_events`. `GuildPlayer` gained `playbackStopped` and `voiceFailed`, and `trackFailed` carries the technical text.
-- Bot: `events-log/` (`BotEventRecorder`, `BotEventRepository`, `sanitizeMessage`). Board: `ErrorLogService`, `loadErrors`, `features/errors/`.
-- The tab refetches a second after the snapshot's `lastError` changes, because the bot writes the event while it publishes the snapshot.
+- Bot: `events-log/` (`BotEventRecorder`, `BotEventRepository`, `sanitizeMessage`). Board: `LogService`, `loadLogs`, `features/logs/`.
+- The page refetches every 15 seconds while it's visible. That also brings in WARP resets, which no snapshot reports.
 - Paging reuses the history cursor and a "Load more" button.
 
 ## Acceptance criteria
 
-- A track that can't be played appears in that guild's Errors tab with its title, reason and technical text.
+- A track that can't be played appears in that guild's Logs page with its title, reason and technical text.
 - Three failed tracks in a row produce three `track_failed` rows and one `playback_stopped`.
 - Guild A's errors never appear in guild B. A WARP reset appears in both, without an address.
 - No stored message contains a URL or an IP address.

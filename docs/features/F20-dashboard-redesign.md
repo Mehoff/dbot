@@ -13,7 +13,7 @@ queue was below the fold, and Stop sat next to Skip and cleared the queue withou
   surfaces keeps at least 4.5:1. Inter for text, Unbounded (has Cyrillic) for the logo and page headings.
 - **Player:** deck on the left, Queue / Search / History on the right; one column with a bottom bar and a `MiniPlayer` on
   phones. Play is the central button. Move, Leave and Stop are in `SessionControls`, and Stop asks first when it would
-  clear a queue. The error log (F18) opens from History. The blurred cover tints the page (`ArtworkGlow`).
+  clear a queue. The logs (F18) open from the top bar. The blurred cover tints the page (`ArtworkGlow`).
 - Search is focused only when the user opens it: focusing on load scrolled the deck away.
 - 4:3 YouTube thumbnails are zoomed so their black bars fall outside the square crop (`artworkZoom`).
 - **Guilds:** servers with music first (`byActivity`), alphabetical otherwise.
@@ -30,6 +30,6 @@ queue was below the fold, and Stop sat next to Skip and cleared the queue withou
 ## Acceptance criteria
 
 - Both themes are readable on `/`, `/guilds` and the player, on desktop and phones, without horizontal scrolling.
-- Everything F10 could do is still reachable, including the error log.
+- Everything F10 could do is still reachable, including the logs.
 - Adding the bot and cancelling both end on `/guilds`; after adding, the new server is there.
 - Outside the season nothing from `features/holidays/` is rendered.

@@ -1,7 +1,5 @@
 "use client";
 
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ErrorIcon from "@mui/icons-material/ErrorOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import PlayCircleIcon from "@mui/icons-material/PlayCircle";
 import QueueMusicIcon from "@mui/icons-material/QueueMusic";
@@ -10,7 +8,6 @@ import {
   BottomNavigation,
   BottomNavigationAction,
   Box,
-  Button,
   Chip,
   Paper,
   Stack,
@@ -20,8 +17,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { type ReactNode, useCallback, useState } from "react";
-import { ErrorList } from "../errors/ErrorList";
-import { BackToServers } from "../guilds/BackToServers";
+import { PageHeading } from "../guilds/PageHeading";
 import { HistoryList } from "../history/HistoryList";
 import { ArtworkGlow } from "./ArtworkGlow";
 import { MiniPlayer } from "./MiniPlayer";
@@ -39,7 +35,7 @@ import { usePlayerStream } from "./usePlayerStream";
 import { VoiceChannelPicker } from "./VoiceChannelPicker";
 import { VolumeSlider } from "./VolumeSlider";
 
-type SideTab = "queue" | "search" | "history" | "errors";
+type SideTab = "queue" | "search" | "history";
 type Panel = "player" | SideTab;
 
 export function PlayerPage(props: { guildId: string; initial: PlayerView; initialTab?: SideTab }) {
@@ -139,51 +135,25 @@ function Player({
       />
     ),
     history: (
-      <Stack spacing={1}>
-        <Button
-          size="small"
-          color="inherit"
-          startIcon={<ErrorIcon />}
-          onClick={() => open("errors")}
-          sx={{ alignSelf: "flex-end", color: "text.secondary" }}
-        >
-          Error log
-        </Button>
-        <HistoryList
-          guildId={guildId}
-          playKey={
-            view.snapshot?.current
-              ? `${view.snapshot.current.id}:${view.snapshot.currentStartedAt}`
-              : null
-          }
-          disabled={offline}
-          onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
-        />
-      </Stack>
-    ),
-    errors: (
-      <Stack spacing={1.5}>
-        <Button
-          size="small"
-          color="inherit"
-          startIcon={<ArrowBackIcon />}
-          onClick={() => open("history")}
-          sx={{ alignSelf: "flex-start", color: "text.secondary" }}
-        >
-          Back to history
-        </Button>
-        <ErrorList guildId={guildId} lastErrorAt={view.snapshot?.lastError?.at ?? null} />
-      </Stack>
+      <HistoryList
+        guildId={guildId}
+        playKey={
+          view.snapshot?.current
+            ? `${view.snapshot.current.id}:${view.snapshot.currentStartedAt}`
+            : null
+        }
+        disabled={offline}
+        onRequeue={(entry) => onEnqueue({ track: entry.track }, "end")}
+      />
     ),
   };
 
   const artwork = view.snapshot?.current?.track.artworkUrl;
-  const highlighted = (value: Panel) => (value === "errors" ? "history" : value);
 
   return (
     <Stack spacing={2} sx={{ pb: mobile ? 16 : 0 }}>
       {artwork && <ArtworkGlow src={artwork} />}
-      <BackToServers title={view.meta?.name ?? "Player"} />
+      <PageHeading title={view.meta?.name ?? "Player"} />
       {connection !== "live" && (
         <Chip
           size="small"
@@ -206,11 +176,7 @@ function Player({
                 onOpen={() => open("player")}
               />
             )}
-            <BottomNavigation
-              value={highlighted(panel)}
-              onChange={(_, value: Panel) => open(value)}
-              showLabels
-            >
+            <BottomNavigation value={panel} onChange={(_, value: Panel) => open(value)} showLabels>
               <BottomNavigationAction value="player" label="Player" icon={<PlayCircleIcon />} />
               <BottomNavigationAction value="queue" label="Queue" icon={<QueueMusicIcon />} />
               <BottomNavigationAction value="search" label="Search" icon={<SearchIcon />} />
@@ -231,7 +197,7 @@ function Player({
           <Box sx={{ position: "sticky", top: 104 }}>{nowPlaying}</Box>
           <Box>
             <Tabs
-              value={highlighted(tab)}
+              value={tab}
               onChange={(_, value: SideTab) => open(value)}
               variant="fullWidth"
               sx={{ mb: 2 }}
