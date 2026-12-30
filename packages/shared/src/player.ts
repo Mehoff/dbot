@@ -67,6 +67,8 @@ export const PlayerSnapshotSchema = z.object({
    */
   resumeAtMs: z.number().int().nonnegative().nullable().default(null),
   loop: z.enum(LOOP_MODES),
+  /** F22: continue with similar songs. Defaults to false so older stored snapshots still parse. */
+  autoplay: z.boolean().default(false),
   volume: z.number().int().min(0).max(MAX_VOLUME),
   pausedReason: z.enum(PAUSED_REASONS).nullable(),
   lastError: z

@@ -35,8 +35,8 @@ Under the queue, the dashboard shows songs similar to the one playing, ready to 
 - **bot:** `MusicSource.related(sourceId)` (YouTube: `trackFromRadioItem` in `mapTrack.ts`), `RelatedCache`
   (`music/related/`, joins concurrent requests for one track), `MusicSourceRegistry.related`, `PlayerController.related`.
 - **board:** `relatedTracks` server action → `PlayerCommandService.related`. `RelatedList` under the queue shows 6 songs, then
-  "Show more". `suggestions()` drops the current song and queued ones, by id and by title + artist, because YouTube has a
-  song and its video under different ids.
+  "Show more". `suggestions()` drops the current song and queued ones, by id and by `songKey`, because YouTube has a
+  song, its video and its remasters under different ids.
 
 ## Acceptance criteria
 

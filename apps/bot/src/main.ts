@@ -15,6 +15,7 @@ import { RedisConnection } from "./core/RedisConnection.ts";
 import { CommandRegistry } from "./discord/commands/CommandRegistry.ts";
 import { EightBallCommand } from "./discord/commands/fun/EightBallCommand.ts";
 import { PingCommand } from "./discord/commands/fun/PingCommand.ts";
+import { AutoplayCommand } from "./discord/commands/music/AutoplayCommand.ts";
 import { ClearCommand } from "./discord/commands/music/ClearCommand.ts";
 import { JoinCommand } from "./discord/commands/music/JoinCommand.ts";
 import { LeaveCommand } from "./discord/commands/music/LeaveCommand.ts";
@@ -62,6 +63,7 @@ import { WarpResetter } from "./music/warp/WarpResetter.ts";
 import { WarpSchedule } from "./music/warp/WarpSchedule.ts";
 import { PlayerRecoveryService } from "./persistence/PlayerRecoveryService.ts";
 import { PlayerStateStore } from "./persistence/PlayerStateStore.ts";
+import { Autoplay } from "./player/Autoplay.ts";
 import { GuildPlayerManager } from "./player/GuildPlayerManager.ts";
 import { IdleWatcher } from "./player/IdleWatcher.ts";
 import { PlayerController } from "./player/PlayerController.ts";
@@ -172,6 +174,8 @@ export function buildApp(config: Config, logger: Logger): App {
     playerLogger,
   );
   players.on("created", (player) => idle.watch(player));
+  const autoplay = new Autoplay((track) => sources.related(track), playerLogger);
+  players.on("created", (player) => autoplay.watch(player));
 
   // Play history (F11).
   const history = database
@@ -237,7 +241,8 @@ export function buildApp(config: Config, logger: Logger): App {
     .register(new MoveCommand(controller))
     .register(new ShuffleCommand(controller))
     .register(new ClearCommand(controller))
-    .register(new LoopCommand(controller));
+    .register(new LoopCommand(controller))
+    .register(new AutoplayCommand(controller));
 
   const components = new ComponentRegistry()
     .register(new PlayerButtonHandler(controller))

@@ -30,6 +30,7 @@ describe("dispatchCommand", () => {
     [{ type: "join", voiceChannelId: "111111111111111111" }, "join", ["111111111111111111"]],
     [{ type: "setVolume", volume: 80 }, "setVolume", [80]],
     [{ type: "setLoop", mode: "queue" }, "setLoop", ["queue"]],
+    [{ type: "setAutoplay", enabled: true }, "setAutoplay", [true]],
     [{ type: "queueRemove", itemId: ITEM_ID }, "removeItem", [ITEM_ID]],
     [{ type: "queueMove", itemId: ITEM_ID, toIndex: 2 }, "moveItem", [ITEM_ID, 2]],
     [{ type: "queueShuffle" }, "shuffle", []],

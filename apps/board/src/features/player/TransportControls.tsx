@@ -1,5 +1,6 @@
 "use client";
 
+import AllInclusiveIcon from "@mui/icons-material/AllInclusive";
 import PauseIcon from "@mui/icons-material/Pause";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import RepeatIcon from "@mui/icons-material/Repeat";
@@ -12,7 +13,7 @@ import type { usePlayerActions } from "./usePlayerActions";
 
 const LOOP_TITLES = { off: "Loop: off", queue: "Loop: queue", track: "Loop: track" } as const;
 
-/** Loop, play/pause in the middle, skip. What ends the session is in `SessionControls`. */
+/** Loop, play/pause, skip, autoplay. What ends the session is in `SessionControls`. */
 export function TransportControls({
   view,
   actions,
@@ -26,6 +27,8 @@ export function TransportControls({
   const { run, isPending } = actions;
   const off = !botOnline;
   const loop = snapshot?.loop ?? "off";
+  const autoplay = snapshot?.autoplay ?? false;
+  const autoplayTitle = `Autoplay similar songs: ${autoplay ? "on" : "off"}`;
   const playing = snapshot?.status === "playing";
   const playTitle = playing ? "Pause" : "Play";
   const playable = Boolean(snapshot?.current) || (snapshot?.queue.length ?? 0) > 0;
@@ -72,6 +75,19 @@ export function TransportControls({
             onClick={() => void run({ type: "skip" })}
           >
             <SkipNextIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Tooltip title={autoplayTitle}>
+        <span>
+          <IconButton
+            aria-label="Autoplay similar songs"
+            aria-pressed={autoplay}
+            color={autoplay ? "primary" : "default"}
+            disabled={off || isPending("setAutoplay")}
+            onClick={() => void run({ type: "setAutoplay", enabled: !autoplay })}
+          >
+            <AllInclusiveIcon />
           </IconButton>
         </span>
       </Tooltip>

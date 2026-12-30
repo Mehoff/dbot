@@ -37,6 +37,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useRef, useState } from "react";
 import { Artwork } from "./Artwork";
 import { formatTime, moveItem, type PlayerView } from "./playerState";
+import { requester } from "./requester";
 import type { RunAction } from "./usePlayerActions";
 
 const ROW_HEIGHT = 56;
@@ -164,7 +165,8 @@ const QueueRow = memo(function QueueRow({
     id: item.id,
     disabled,
   });
-  const { track, requestedBy } = item;
+  const { track } = item;
+  const by = requester(item.requestedBy);
   return (
     <Stack
       ref={setNodeRef}
@@ -208,12 +210,8 @@ const QueueRow = memo(function QueueRow({
       <Typography variant="caption" color="textSecondary">
         {track.durationMs === null ? "LIVE" : formatTime(track.durationMs)}
       </Typography>
-      <Avatar
-        src={requestedBy.avatarUrl}
-        alt={requestedBy.displayName}
-        sx={{ width: 20, height: 20, fontSize: 11 }}
-      >
-        {requestedBy.displayName.slice(0, 1)}
+      <Avatar src={by.avatarUrl} alt={by.name} sx={{ width: 20, height: 20, fontSize: 11 }}>
+        {by.name.slice(0, 1)}
       </Avatar>
       <IconButton size="small" aria-label="Remove" disabled={disabled} onClick={onRemove}>
         <DeleteIcon fontSize="small" />

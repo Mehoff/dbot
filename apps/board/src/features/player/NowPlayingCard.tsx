@@ -4,6 +4,7 @@ import { Avatar, Box, Card, CardContent, LinearProgress, Stack, Typography } fro
 import type { ReactNode } from "react";
 import type { PlayerView } from "./playerState";
 import { formatTime } from "./playerState";
+import { requester } from "./requester";
 import { Turntable } from "./Turntable";
 import { usePlaybackPosition } from "./usePlaybackPosition";
 
@@ -50,13 +51,15 @@ export function NowPlayingCard({ view, children }: { view: PlayerView; children:
                 sx={{ alignItems: "center", justifyContent: "center", mt: 1 }}
               >
                 <Avatar
-                  src={item.requestedBy.avatarUrl}
+                  src={requester(item.requestedBy).avatarUrl}
                   sx={{ width: 20, height: 20, fontSize: 11 }}
                 >
-                  {item.requestedBy.displayName.slice(0, 1)}
+                  {requester(item.requestedBy).name.slice(0, 1)}
                 </Avatar>
                 <Typography variant="caption" color="textSecondary">
-                  Requested by {item.requestedBy.displayName}
+                  {item.requestedBy.origin === "autoplay"
+                    ? "Picked by autoplay"
+                    : `Requested by ${item.requestedBy.displayName}`}
                 </Typography>
               </Stack>
             </Box>

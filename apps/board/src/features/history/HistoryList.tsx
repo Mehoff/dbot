@@ -40,6 +40,15 @@ function ago(ms: number, now: number): string {
 }
 
 /** F11: the guild's play history, newest first, loaded 50 at a time as you scroll. */
+const VIA_NOTES: Partial<Record<HistoryEntry["via"], string>> = {
+  dashboard: " (dashboard)",
+  restore: " (resumed after a restart)",
+};
+
+function requestedTitle({ via, requestedBy }: HistoryEntry): string {
+  return via === "autoplay" ? "Autoplay" : `${requestedBy.name}${VIA_NOTES[via] ?? ""}`;
+}
+
 export function HistoryList({
   guildId,
   playKey,
@@ -111,15 +120,15 @@ export function HistoryList({
               }}
               sx={{ minWidth: 0, flex: 1 }}
             />
-            <Tooltip
-              title={`${entry.requestedBy.name}${entry.via === "dashboard" ? " (dashboard)" : entry.via === "restore" ? " (resumed after a restart)" : ""}`}
-            >
+            <Tooltip title={requestedTitle(entry)}>
               <Avatar
-                src={entry.requestedBy.avatarUrl ?? undefined}
-                alt={entry.requestedBy.name}
+                src={
+                  entry.via === "autoplay" ? undefined : (entry.requestedBy.avatarUrl ?? undefined)
+                }
+                alt={requestedTitle(entry)}
                 sx={{ width: 24, height: 24, fontSize: 12 }}
               >
-                {entry.requestedBy.name.slice(0, 1)}
+                {requestedTitle(entry).slice(0, 1)}
               </Avatar>
             </Tooltip>
             {entry.playCount > 1 && (

@@ -55,8 +55,12 @@ export function playResultCard(
   return noticeCard("success", lines.join("\n"));
 }
 
-export function skipCard({ skipped, next }: SkipResult): Card {
-  const upNext = next ? `Up next: ${escapeText(formatTrack(next.track))}` : "The queue is empty";
+export function skipCard({ skipped, next, autoplay }: SkipResult): Card {
+  const upNext = next
+    ? `Up next: ${escapeText(formatTrack(next.track))}`
+    : autoplay
+      ? "♾️ Autoplay is picking the next song"
+      : "The queue is empty";
   return noticeCard(
     "success",
     `⏭️ Skipped ${bold(escapeText(formatTrack(skipped.track)))}\n${subtext(upNext)}`,
@@ -83,6 +87,13 @@ export const volumeCard = (volume: number, changed: boolean): Card =>
     `${volume === 0 ? "🔇" : "🔊"} Volume ${changed ? "set to " : ""}${bold(`${volume}%`)}`,
   );
 export const loopCard = (mode: LoopMode): Card => noticeCard("success", LOOP_LABELS[mode]);
+export const autoplayCard = (enabled: boolean): Card =>
+  noticeCard(
+    "success",
+    enabled
+      ? `♾️ Autoplay is on\n${subtext("Similar songs play when the queue runs out")}`
+      : "♾️ Autoplay is off",
+  );
 export const shuffledCard = (count: number): Card =>
   noticeCard("success", `🔀 Shuffled ${countLabel(count, "track")}`);
 export const clearedCard = (count: number): Card =>

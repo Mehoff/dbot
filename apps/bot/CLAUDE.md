@@ -55,6 +55,7 @@ src/
 │  ├─ GuildPlayerManager.ts # Map<guildId, GuildPlayer>, "created" event for per-player wiring, shutdown
 │  ├─ TrackQueue.ts       # pure queue (+ QueueItem with uuid v7 id)
 │  ├─ IdleWatcher.ts      # idle / alone auto-leave timers (alone pauses, rejoin resumes)
+│  ├─ Autoplay.ts         # F22: on `queueEnded`, picks a similar song (seed = last song a person picked) → continueWith
 │  └─ playerError.ts      # PlayerError { code, message } from the shared messages map
 └─ music/
    ├─ Track.ts            # Track value object (zod) + ResolvedInput

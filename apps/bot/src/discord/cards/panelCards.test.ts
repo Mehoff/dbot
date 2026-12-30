@@ -87,6 +87,14 @@ describe("nowPlayingCard", () => {
     expect(texts(nowPlayingCard(snapshot({ current: item(1, null) })))[1]).not.toContain("ends");
   });
 
+  test("says when autoplay is on, and who picked the song", () => {
+    const current = item(1);
+    current.requestedBy = { ...current.requestedBy, origin: "autoplay" };
+    const lines = texts(nowPlayingCard(snapshot({ autoplay: true, current })));
+    expect(lines[1]).toEndWith("· ♾️ Autoplay");
+    expect(lines[2]).toContain(" · ♾️ Autoplay · ");
+  });
+
   test("shows the last error", () => {
     const lastError = { code: "removed" as const, message: "Gone.", at: 0 };
     expect(texts(nowPlayingCard(snapshot({ lastError }))).at(-1)).toBe("-# ⚠️ Gone.");
@@ -102,6 +110,7 @@ describe("nowPlayingCard", () => {
       "player:queue",
       "player:vol:-10",
       "player:vol:+10",
+      "player:autoplay",
     ]);
     expect(buttons(nowPlayingCard(snapshot())).every((b) => !b.disabled)).toBe(true);
   });

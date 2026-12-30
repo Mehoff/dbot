@@ -17,6 +17,7 @@ export type BridgeController = Pick<
   | "join"
   | "setVolume"
   | "setLoop"
+  | "setAutoplay"
   | "removeItem"
   | "moveItem"
   | "shuffle"
@@ -61,6 +62,8 @@ export async function dispatchCommand(
       return controller.setVolume(actor, guildId, action.volume);
     case "setLoop":
       return controller.setLoop(actor, guildId, action.mode);
+    case "setAutoplay":
+      return controller.setAutoplay(actor, guildId, action.enabled);
     case "queueRemove":
       return controller.removeItem(actor, guildId, action.itemId);
     case "queueMove":

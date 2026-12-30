@@ -57,6 +57,9 @@ export class PlayerButtonHandler extends ButtonHandler {
       case "loop":
         unwrap(await this.controller.setLoop(actor, guildId, nextLoopMode(snapshot.loop)));
         return;
+      case "autoplay":
+        unwrap(await this.controller.setAutoplay(actor, guildId, !snapshot.autoplay));
+        return;
       default:
         throw new UserFacingError("This button is no longer active.");
     }

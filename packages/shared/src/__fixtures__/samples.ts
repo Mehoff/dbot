@@ -33,6 +33,7 @@ export const snapshot: PlayerSnapshot = {
   queue: [],
   resumeAtMs: null,
   loop: "off",
+  autoplay: false,
   volume: 50,
   pausedReason: null,
   lastError: { code: "age_restricted", message: "x", at: 1_761_000_000_500 },

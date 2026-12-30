@@ -12,14 +12,14 @@ mainly concern this app are F06 and F08–F11.
 
 ## Current state
 
-F08–F11, F18, F20 and F21 are done. F18: the error log, opened from the History tab (`features/errors/`, `server/errorLog/ErrorLogService`, `loadErrors` action), also at
+F08–F11, F18 and F20–F22 are done. F18: the error log, opened from the History tab (`features/errors/`, `server/errorLog/ErrorLogService`, `loadErrors` action), also at
 `/guilds/[guildId]/errors`; never select `bot_events.details` (operator only). F11: the History tab (`features/history/`, `server/history/HistoryService`, keyset pages via the
 `loadHistory` action), also at `/guilds/[guildId]/history`. F10: the live player at `/guilds/[guildId]` (`features/player/`: SSE via `usePlayerStream`,
 server actions `controlPlayer` / `searchTracks` over `server/player/PlayerCommandService`, `playerEventStream` for the route,
 pure `playerState` helpers; the now-playing card is a record deck, `Turntable` + pure `discSwap`). Earlier: Discord login (Better Auth, `server/auth/`), the `/guilds` overview (F09: shell, cards polled
 every 10s via `/api/guilds/summary`, light/dark toggle; `GuildOverviewService`), `GuildAccessService`
 (the access rule), `DiscordUserGuildsService` (cached `/users/@me/guilds`), and F06's `BridgeClient` (`server/bridge/`).
-F21: similar songs under the queue (`RelatedList`, `relatedTracks` action). F20: the "warm vinyl" theme (`theme/theme.ts`), two-column player, `MiniPlayer` on phones, `SessionControls` (move/leave/stop), and the
+F22: autoplay toggle in `TransportControls`. F21: similar songs under the queue (`RelatedList`, `relatedTracks` action). F20: the "warm vinyl" theme (`theme/theme.ts`), two-column player, `MiniPlayer` on phones, `SessionControls` (move/leave/stop), and the
 seasonal `features/holidays/` (snow, garland, `useHoliday`). `/guilds/add` lists servers to add the bot to; Discord returns through `/api/guilds/added`.
 Sessions last 90 days: pages read them with `getPageUser` (never extends), route handlers and actions with `getSessionUser` (extends).
 Entry points: `server/services.ts` (composition root: `services().bridge / .userGuilds / .guildAccess / .overview / .commands / .history / .errorLog`),

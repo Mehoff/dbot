@@ -1,8 +1,8 @@
 import { desc, sql } from "drizzle-orm";
 import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-/** How a history row's track got there. `restore`: resumed by the bot after a restart (F05). */
-export const HISTORY_VIA = ["discord", "dashboard", "restore"] as const;
+/** How a history row's track got there. `autoplay`: picked by the bot (F22). `restore`: resumed after a restart (F05). */
+export const HISTORY_VIA = ["discord", "dashboard", "autoplay", "restore"] as const;
 export type HistoryVia = (typeof HISTORY_VIA)[number];
 
 /** `interrupted`: the bot left voice, or a crash left the row open (closed on the next boot). */

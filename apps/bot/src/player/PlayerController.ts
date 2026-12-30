@@ -44,7 +44,8 @@ export type PlayerAction =
   | "loop"
   | "queue"
   | "search"
-  | "related";
+  | "related"
+  | "autoplay";
 
 type PlayerResult<T = void> = Promise<Result<T, PlayerError>>;
 
@@ -136,6 +137,10 @@ export class PlayerController {
 
   setLoop(actor: Actor, guildId: string, mode: LoopMode): PlayerResult<{ mode: LoopMode }> {
     return this.run(actor, guildId, "loop", (player) => player.setLoop(mode));
+  }
+
+  setAutoplay(actor: Actor, guildId: string, enabled: boolean): PlayerResult<{ enabled: boolean }> {
+    return this.run(actor, guildId, "autoplay", (player) => player.setAutoplay(enabled));
   }
 
   removeItem(actor: Actor, guildId: string, itemId: string): PlayerResult {

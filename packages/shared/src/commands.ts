@@ -47,6 +47,7 @@ export const BridgeActionSchema = z.discriminatedUnion("type", [
   // Range checks stay in PlayerController, so the reply carries its error code and message.
   z.object({ type: z.literal("setVolume"), volume: z.number() }),
   z.object({ type: z.literal("setLoop"), mode: z.enum(LOOP_MODES) }),
+  z.object({ type: z.literal("setAutoplay"), enabled: z.boolean() }),
   z.object({ type: z.literal("queueRemove"), itemId: ItemIdSchema }),
   z.object({
     type: z.literal("queueMove"),
@@ -99,6 +100,7 @@ export const BRIDGE_RESULT_SCHEMAS = {
   stop: z.object({ cleared: z.number().int().nonnegative() }),
   setVolume: z.object({ volume: z.number().int().min(0).max(MAX_VOLUME) }),
   setLoop: z.object({ mode: z.enum(LOOP_MODES) }),
+  setAutoplay: z.object({ enabled: z.boolean() }),
   search: z.object({ tracks: z.array(TrackDtoSchema) }),
   related: z.object({ tracks: z.array(TrackDtoSchema) }),
 } satisfies Partial<Record<BridgeActionType, z.ZodType>>;

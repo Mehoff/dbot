@@ -56,6 +56,8 @@ export interface SkipResult {
   skipped: QueueItem;
   /** What plays now, or null when the queue ran out. */
   next: QueueItem | null;
+  /** The queue ran out and autoplay (F22) is looking for a song. */
+  autoplay: boolean;
 }
 
 export interface StopResult {
@@ -71,6 +73,8 @@ export interface GuildPlayerEvents {
   trackEnded: [item: QueueItem, reason: TrackEndReason];
   /** `detail`: the resolver's or ffmpeg's own text, for logs (F18). */
   trackFailed: [item: QueueItem, error: PlayerError, detail: string];
+  /** The queue ran out with autoplay on (F22): `item` was the last one. Answered by `continueWith`. */
+  queueEnded: [item: QueueItem];
   /** Gave up after several failed tracks in a row. */
   playbackStopped: [error: PlayerError];
   voiceFailed: [error: PlayerError, detail: string];
@@ -107,6 +111,9 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
   /** Epoch ms the current item last started (its stream began), for the snapshot. */
   private currentStartedAt: number | null = null;
   private loop: LoopMode = "off";
+  private autoplay = false;
+  /** The item autoplay is looking for a successor to. Any other start, stop or leave clears it. */
+  private awaitingAfter: QueueItem | null = null;
   private volume: number;
   private _pausedReason: PausedReason | null = null;
   private lastError: PlayerSnapshot["lastError"] = null;
@@ -262,7 +269,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       const skipped = this.current;
       if (!skipped) return err(playerError("nothing_playing"));
       this.advance("skipped");
-      return ok({ skipped, next: this.current });
+      return ok({ skipped, next: this.current, autoplay: this.awaitingAfter !== null });
     });
   }
 
@@ -301,6 +308,33 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       this.loop = mode;
       this.changed();
       return ok({ mode });
+    });
+  }
+
+  /** Only takes effect when the queue next runs out: switching it on never starts playback. */
+  setAutoplay(enabled: boolean): Promise<Result<{ enabled: boolean }, PlayerError>> {
+    return this.exclusive(() => {
+      this.autoplay = enabled;
+      if (!enabled) this.awaitingAfter = null;
+      this.changed();
+      return ok({ enabled });
+    });
+  }
+
+  /**
+   * Autoplay's answer to `queueEnded(after)`. Returns false, changing nothing, when something else
+   * happened while the song was looked up (stop, leave, a new song, autoplay switched off).
+   */
+  continueWith(track: Track, after: QueueItem): Promise<boolean> {
+    return this.exclusive(() => {
+      if (this.awaitingAfter !== after || this.queue.size > 0) return false;
+      this.playItem({
+        id: this.newId(),
+        track,
+        requestedBy: { ...after.requestedBy, origin: "autoplay" },
+        addedAt: this.now(),
+      });
+      return true;
     });
   }
 
@@ -349,6 +383,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
           ? { itemId: head.id, positionMs: resumeAtMs }
           : null;
       this.loop = snapshot.loop;
+      this.autoplay = snapshot.autoplay;
       this.volume = snapshot.volume;
       this.audio.setVolume(this.volume);
       this.textChannelId = snapshot.textChannelId;
@@ -381,6 +416,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
           ? this.resumePoint.positionMs
           : null,
       loop: this.loop,
+      autoplay: this.autoplay,
       volume: this.volume,
       pausedReason: this._pausedReason,
       lastError: this.lastError,
@@ -422,6 +458,10 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       return;
     }
     this.halt();
+    if (ended && this.autoplay) {
+      this.awaitingAfter = ended;
+      this.emit("queueEnded", ended);
+    }
   }
 
   private playNext(): QueueItem | null {
@@ -439,6 +479,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     // cancels any pending resolve. Every later pipeline event then belongs to this start.
     this.audio.stop("skipped");
     this.current = item;
+    this.awaitingAfter = null;
     this.currentStartedAt = null;
     this._status = "playing";
     this._pausedReason = null;
@@ -459,6 +500,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
     this.playToken++;
     this.audio.stop(reason);
     this.current = null;
+    this.awaitingAfter = null;
     this.currentStartedAt = null;
     this._status = "connected";
     this._pausedReason = null;
@@ -477,6 +519,7 @@ export class GuildPlayer extends EventEmitter<GuildPlayerEvents> {
       this.queue.enqueue([current], "next");
     }
     this.voice.leave();
+    this.awaitingAfter = null;
     this._status = "idle";
     this._pausedReason = null;
     this.logger.info({ reason }, "Left voice");
@@ -568,6 +611,7 @@ export function idleSnapshot(guildId: string, volume: number, now: number): Play
     queue: [],
     resumeAtMs: null,
     loop: "off",
+    autoplay: false,
     volume,
     pausedReason: null,
     lastError: null,

@@ -114,6 +114,8 @@ function toAction(type: string, args: string[], channel: string | undefined): un
       return { type, volume: Number(first) };
     case "setLoop":
       return { type, mode: first };
+    case "setAutoplay":
+      return { type, enabled: first === "on" };
     case "queueRemove":
       return { type, itemId: first };
     case "queueMove":
