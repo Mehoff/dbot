@@ -20,7 +20,8 @@ import { useEffect, useState } from "react";
 import { searchTracks } from "./actions";
 import { TrackResults } from "./TrackResults";
 
-const DEBOUNCE_MS = 300;
+/** Long enough for a slow typist: every pause is a YouTube Music request. */
+const DEBOUNCE_MS = 600;
 
 /** A known track (search result, history row): only its source id is sent. Or a pasted link. */
 export type EnqueueTarget =

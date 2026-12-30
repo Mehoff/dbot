@@ -45,9 +45,9 @@ export function settleDisc(discs: Disc[], id: string): Disc[] {
 
 /** Parked beside the platter. */
 export const ARM_REST_DEG = 6;
-/** The stylus on the outer groove, and on the inner one at the end of the track. */
-const ARM_START_DEG = 38;
-const ARM_END_DEG = 55;
+/** The stylus on the outer groove, and next to the label at the end of the track: never over the cover. */
+const ARM_START_DEG = 37.5;
+const ARM_END_DEG = 44.5;
 /** Live streams have no end: park the stylus on the first third of the record. */
 const LIVE_PROGRESS = 0.3;
 

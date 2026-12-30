@@ -40,7 +40,7 @@ notices. All of it is updated live over SSE.
 - `NowPlayingCard`: large artwork, title/artists/album, requested-by avatar, progress bar (read-only, since there's no seek in iteration 1), elapsed/remaining.
 - `TransportControls`: play/pause, skip, stop, loop cycle (off → queue → track), leave. Buttons are disabled while their action is pending and when the bot is offline.
 - `VolumeSlider`: MUI Slider 0–150, local state while dragging, a debounced (150ms) `setVolume` + a final commit on release.
-- `SearchPanel`: debounced (300ms) search input → results list (artwork, title, artists, duration) with actions **Play next** / **Add to queue**,
+- `SearchPanel`: debounced (600ms) search input → results list (artwork, title, artists, duration) with actions **Play next** / **Add to queue**,
   plus a "paste a URL" path (no search; sends `play { query: url }`). Results are cached in Query by query string.
   A pasted link that carries a playlist (`watch?v=X&list=Y`, `playlist?list=Y`) asks "Whole playlist or just this
   video?" first, like Discord's F14 prompt (owner, 2026-12-04), and sends the answer as `play.playlist` (true / false).
@@ -59,8 +59,8 @@ Desktop: one centered column: the now-playing card (record deck + title, progres
 playing, the deck is empty and the card says so.
 
 Look (owner, 2026-12-10): Solarized palette for both schemes (`theme/theme.ts`). The now-playing card is a record
-deck (`Turntable.tsx`): the track's artwork is the vinyl record, spinning at 33⅓ rpm while playing (paused in place
-otherwise); the tonearm rests off the record and tracks inward with progress. A song change takes the old record off
+deck (`Turntable.tsx`): a black record with the track's artwork as its large label, spinning at 33⅓ rpm while playing (paused in place
+otherwise); the tonearm rests off the record and tracks inward with progress, over the grooves only, so it never covers the artwork. A song change takes the old record off
 to the left and puts the next one on (only if there is one). The swap state is pure (`discSwap.ts`, tested).
 `prefers-reduced-motion` turns the motion off.
 

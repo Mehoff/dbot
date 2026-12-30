@@ -9,14 +9,14 @@ import { useHoliday } from "../holidays/useHoliday";
 import { artworkZoom } from "./artworkZoom";
 import { type Disc, initialDiscs, settleDisc, swapDiscs, tonearmAngle } from "./discSwap";
 
-/** The deck's materials: a walnut-dark or pale plinth, metal and rubber. */
+/** The deck's materials: a walnut frame around a dark or cream top plate, metal and vinyl. */
 const DECK = {
   cream: "#FBF7F0",
-  metalLight: "#D9D4DE",
+  metalLight: "#F1EEF5",
   metal: "#A49DB0",
   metalDark: "#6F6880",
   metalDarker: "#3A3547",
-  night: "#191621",
+  vinyl: "#131217",
 } as const;
 
 /** 33⅓ rpm. */
@@ -48,8 +48,8 @@ const putOn = keyframes`
 type Sx = SxProps<Theme>;
 
 /**
- * The record deck: the current song's artwork is the record, which spins while it plays. A song
- * change takes the old record off to the left and puts the next one on (if the queue has one).
+ * The record deck: a black record with the current song's cover as its label, which spins while it
+ * plays. A song change takes the old record off to the left and puts the next one on (if the queue has one).
  * Geometry is in `cqw` (the deck's width), so it scales as one picture.
  */
 export function Turntable({
@@ -94,6 +94,7 @@ export function Turntable({
           />
         ))}
         <Box sx={spindleSx} />
+        <Box sx={armRestSx} />
         <Tonearm angle={angle} />
         <Box sx={badgeSx}>
           <Box sx={ledSx(status)} />
@@ -112,7 +113,7 @@ function Record({
   onSettled,
 }: {
   disc: Disc;
-  /** A peppermint label instead of the middle of the cover. */
+  /** A peppermint ring around the cover. */
   festive: boolean;
   spinning: boolean;
   onSettled: () => void;
@@ -145,13 +146,16 @@ function Record({
         },
       }}
     >
+      {/* The grooves and the light on them look the same at any angle, so only the label turns. */}
+      <Box sx={vinylSx} />
+      <Box sx={labelEdgeSx(festive)} />
       <Box
         sx={{
           position: "absolute",
-          inset: 0,
+          inset: "20.5%",
           borderRadius: "50%",
           overflow: "hidden",
-          backgroundColor: "#111",
+          background: `conic-gradient(${colors.orange} 0 25%, ${colors.amber} 25%)`,
           animation: `${spin} ${REVOLUTION_MS}ms linear infinite`,
           animationPlayState: spinning ? "running" : "paused",
           "@media (prefers-reduced-motion: reduce)": { animation: "none" },
@@ -169,43 +173,7 @@ function Record({
             }}
           />
         )}
-        {/* Grooves, then the vinyl darkening toward the rim (the label in the middle stays clear). */}
-        <Box
-          sx={{
-            position: "absolute",
-            inset: 0,
-            background: [
-              "repeating-radial-gradient(circle, transparent 0 0.45cqw, rgba(0, 0, 0, 0.22) 0.45cqw 0.6cqw)",
-              "radial-gradient(circle, transparent 0 34%, rgba(0, 0, 0, 0.2) 36%, rgba(0, 0, 0, 0.45) 70%, rgba(0, 0, 0, 0.85) 97%, #111 100%)",
-            ].join(", "),
-            mask: "radial-gradient(circle, transparent 0 32%, #000 32.5%)",
-          }}
-        />
-        {/* The label's edge, so the clear middle reads as a paper label. */}
-        <Box
-          sx={{
-            position: "absolute",
-            inset: "33%",
-            borderRadius: "50%",
-            boxShadow: "0 0 0 0.3cqw rgba(0, 0, 0, 0.55), inset 0 0 1.5cqw rgba(0, 0, 0, 0.35)",
-            ...(festive && {
-              background: "repeating-conic-gradient(#D5303E 0 30deg, #FFF6EE 30deg 60deg)",
-            }),
-          }}
-        />
       </Box>
-      {/* Light reflected off the vinyl: it stays put while the record turns under it. */}
-      <Box
-        sx={{
-          position: "absolute",
-          inset: 0,
-          borderRadius: "50%",
-          pointerEvents: "none",
-          background:
-            "conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.16) 13%, transparent 19% 50%, rgba(255, 255, 255, 0.16) 63%, transparent 69%)",
-          mask: "radial-gradient(circle, transparent 0 33%, #000 34%)",
-        }}
-      />
     </Box>
   );
 }
@@ -235,70 +203,110 @@ function SnowCap() {
   );
 }
 
-/** Pivots at the top right; `angle` is clockwise from straight down (see `tonearmAngle`). */
+/** An S-shaped arm. Pivots at the top right; `angle` is clockwise from straight down (see `tonearmAngle`). */
 function Tonearm({ angle }: { angle: number }) {
   return (
     <>
       <Box sx={armBaseSx} />
+      {/* 1 unit = 1cqw, with the pivot at 0,0 and the stylus at 0,53. */}
       <Box
+        component="svg"
+        viewBox="-10 -12 20 68"
+        aria-hidden
         sx={{
           position: "absolute",
-          left: "88cqw",
-          top: "13cqw",
-          width: 0,
-          height: 0,
+          left: "78cqw",
+          top: "1cqw",
+          width: "20cqw",
+          height: "68cqw",
+          overflow: "visible",
           transform: `rotate(${angle}deg)`,
+          transformOrigin: "10cqw 12cqw",
           transition: "transform 900ms cubic-bezier(0.4, 0, 0.2, 1)",
           zIndex: 2,
-          filter: "drop-shadow(0.6cqw 1cqw 0.8cqw rgba(0, 0, 0, 0.4))",
         }}
       >
-        {/* Counterweight behind the pivot. */}
-        <Box
-          sx={partSx(
-            { left: "-2.4cqw", top: "-9cqw", width: "4.8cqw", height: "6cqw", radius: "0.8cqw" },
-            "weight",
-          )}
+        <defs>
+          <linearGradient id="deck-metal" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor={DECK.metalDark} />
+            <stop offset="0.4" stopColor={DECK.metalLight} />
+            <stop offset="1" stopColor={DECK.metalDark} />
+          </linearGradient>
+        </defs>
+        {/* The shadow is a copy of the arm: a filter would be redone on every turn of the record. */}
+        <path
+          d={ARM_PATH}
+          transform="translate(1.1 1)"
+          fill="none"
+          stroke="rgba(0, 0, 0, 0.3)"
+          strokeWidth="1.7"
+          strokeLinecap="round"
         />
-        <Box
-          sx={partSx(
-            { left: "-0.6cqw", top: "-4cqw", width: "1.2cqw", height: "52cqw", radius: "0.6cqw" },
-            "arm",
-          )}
-        />
-        {/* Headshell with the cartridge. */}
-        <Box
-          sx={partSx(
-            { left: "-2cqw", top: "47cqw", width: "4cqw", height: "6.5cqw", radius: "0.6cqw" },
-            "head",
-          )}
-        />
-        <Box
-          sx={partSx(
-            { left: "-2.6cqw", top: "-1.8cqw", width: "5.2cqw", height: "3.6cqw", radius: "50%" },
-            "arm",
-          )}
-        />
+        <path d={ARM_PATH} fill="none" stroke={DECK.metalDark} strokeWidth="1.5" />
+        <path d={ARM_PATH} fill="none" stroke={DECK.metal} strokeWidth="1.1" />
+        <path d={ARM_PATH} fill="none" stroke={DECK.metalLight} strokeWidth="0.4" />
+        {/* Counterweight, with its dial ring. */}
+        <rect x="-2.5" y="-10.5" width="5" height="5.6" rx="0.7" fill="url(#deck-metal)" />
+        <rect x="-2.5" y="-6.3" width="5" height="0.7" fill={DECK.metalDarker} />
+        {/* Headshell with its finger lift, and the cartridge under it. */}
+        <g transform="translate(1.7 45) rotate(12)">
+          <path
+            d="M1.4 3 q2.4 0.2 2.8 2"
+            fill="none"
+            stroke={DECK.metalLight}
+            strokeWidth="0.5"
+            strokeLinecap="round"
+          />
+          <path d="M-0.9 0 H0.9 L1.7 2 V7.2 H-1.7 V2 Z" fill={DECK.metalDarker} />
+          <path d="M-0.9 0 H0.9 L1.7 2 H-1.7 Z" fill={DECK.metal} />
+          <rect x="-1.2" y="5.6" width="2.4" height="2.4" rx="0.3" fill={colors.orange} />
+        </g>
+        {/* Bearing. */}
+        <circle r="3" fill={DECK.metalDarker} />
+        <circle r="2.3" fill="url(#deck-metal)" />
+        <circle r="0.7" fill={DECK.metalDarker} />
       </Box>
     </>
   );
 }
 
+const ARM_PATH = "M0 -8 V14 C0 25 3.4 27 3.4 36 C3.4 41 2.4 42.5 1.6 45.5";
+
+// Fine, uneven grain, darker toward the bottom edge.
 const plinthSx: Sx = (theme) => ({
   position: "relative",
   height: "75cqw",
   overflow: "hidden",
   borderRadius: "3cqw",
-  background: `linear-gradient(150deg, ${DECK.cream}, #E9E2D8)`,
-  boxShadow: "inset 0 0 0 1px rgba(58, 53, 71, 0.16), inset 0 -1cqw 2cqw rgba(58, 53, 71, 0.1)",
+  background: [
+    "repeating-linear-gradient(91deg, transparent 0 1.1cqw, rgba(60, 25, 5, 0.12) 1.3cqw 1.5cqw, transparent 1.9cqw 2.6cqw)",
+    "linear-gradient(170deg, #C08A5A, #96623A)",
+  ].join(", "),
+  boxShadow: "0 1cqw 3cqw rgba(58, 53, 71, 0.25)",
+  // The top plate, set into the frame.
+  "&::before": {
+    content: '""',
+    position: "absolute",
+    inset: "1.6cqw",
+    borderRadius: "1.8cqw",
+    background: `linear-gradient(150deg, ${DECK.cream}, #E4DDD2)`,
+    boxShadow: "0 0 0 0.25cqw rgba(0, 0, 0, 0.25), inset 0 0.2cqw 0 rgba(255, 255, 255, 0.6)",
+  },
   ...theme.applyStyles("dark", {
-    background: `linear-gradient(150deg, #3A2C35, ${DECK.night})`,
-    boxShadow: "inset 0 0 0 1px rgba(242, 238, 248, 0.1), inset 0 -1cqw 2cqw rgba(0, 0, 0, 0.35)",
+    background: [
+      "repeating-linear-gradient(91deg, transparent 0 1.1cqw, rgba(0, 0, 0, 0.22) 1.3cqw 1.5cqw, transparent 1.9cqw 2.6cqw)",
+      "linear-gradient(170deg, #7A4B2E, #4A2B1B)",
+    ].join(", "),
+    boxShadow: "0 1cqw 3cqw rgba(0, 0, 0, 0.4)",
+    "&::before": {
+      background: "linear-gradient(150deg, #37323F, #1D1A24)",
+      boxShadow: "0 0 0 0.25cqw rgba(0, 0, 0, 0.5), inset 0 0.2cqw 0 rgba(255, 255, 255, 0.08)",
+    },
   }),
 });
 
-// Rubber mat inside a strobe-dotted metal rim.
-const platterSx: Sx = (theme) => ({
+// A metal rim with strobe dots, lit from the top left, and a rubber mat inside it.
+const platterSx: Sx = {
   position: "absolute",
   left: "4cqw",
   top: "5cqw",
@@ -306,68 +314,77 @@ const platterSx: Sx = (theme) => ({
   height: "63cqw",
   borderRadius: "50%",
   background: [
-    "radial-gradient(circle, #24212B 0 30%, #1B1822 60%, #24212B 92.5%, transparent 93%)",
-    `repeating-conic-gradient(rgba(0, 0, 0, 0.35) 0 1.2deg, ${DECK.metal} 1.2deg 5deg)`,
+    "repeating-radial-gradient(circle closest-side, transparent 0 7%, rgba(255, 255, 255, 0.05) 7.5% 8.5%, transparent 9% 10%)",
+    "radial-gradient(circle closest-side, #1B1822 0, #121017 95%, transparent 95.5%)",
+    "repeating-conic-gradient(rgba(0, 0, 0, 0.45) 0 1deg, transparent 1deg 3deg)",
+    `conic-gradient(from -45deg, ${DECK.metalLight}, ${DECK.metalDark} 25%, ${DECK.metal} 50%, ${DECK.metalDark} 75%, ${DECK.metalLight})`,
   ].join(", "),
-  boxShadow: "0 0.8cqw 2.4cqw rgba(0, 0, 0, 0.35)",
-  ...theme.applyStyles("dark", {
-    background: [
-      "radial-gradient(circle, #121017 0 30%, #0C0A10 60%, #121017 92.5%, transparent 93%)",
-      `repeating-conic-gradient(rgba(0, 0, 0, 0.5) 0 1.2deg, ${DECK.metalDark} 1.2deg 5deg)`,
-    ].join(", "),
-  }),
-});
+  boxShadow: "0 1cqw 2.6cqw rgba(0, 0, 0, 0.45), 0 0 0 0.3cqw rgba(0, 0, 0, 0.3)",
+};
 
-const spindleSx: Sx = () => ({
+// Top to bottom: reflected light, the gaps between songs, the grooves.
+const vinylSx: Sx = {
   position: "absolute",
-  left: "34.3cqw",
-  top: "35.3cqw",
-  width: "2.4cqw",
-  height: "2.4cqw",
+  inset: 0,
+  borderRadius: "50%",
+  background: [
+    "conic-gradient(from 20deg, transparent 0 6%, rgba(255, 255, 255, 0.24) 12%, transparent 19% 50%, rgba(255, 255, 255, 0.2) 62%, transparent 70%)",
+    "radial-gradient(circle closest-side, transparent 72.5%, rgba(0, 0, 0, 0.6) 73% 74%, transparent 74.5% 85%, rgba(0, 0, 0, 0.6) 85.5% 86.5%, transparent 87% 97%, rgba(255, 255, 255, 0.14) 98.5%, transparent 100%)",
+    "repeating-radial-gradient(circle, transparent 0 0.4cqw, rgba(255, 255, 255, 0.07) 0.4cqw 0.55cqw)",
+  ].join(", "),
+  backgroundColor: DECK.vinyl,
+};
+
+function labelEdgeSx(festive: boolean): Sx {
+  return {
+    position: "absolute",
+    inset: festive ? "18.5%" : "19.8%",
+    borderRadius: "50%",
+    background: festive
+      ? "repeating-conic-gradient(#D5303E 0 10deg, #FFF6EE 10deg 20deg)"
+      : DECK.metalDarker,
+    boxShadow: "0 0 0 0.4cqw rgba(0, 0, 0, 0.6)",
+  };
+}
+
+const spindleSx: Sx = {
+  position: "absolute",
+  left: "34.4cqw",
+  top: "35.4cqw",
+  width: "2.2cqw",
+  height: "2.2cqw",
   borderRadius: "50%",
   background: `radial-gradient(circle at 35% 35%, ${DECK.cream}, ${DECK.metal} 70%)`,
-  boxShadow: "0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.5)",
+  boxShadow: "0 0 0 0.5cqw rgba(0, 0, 0, 0.35), 0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.5)",
   zIndex: 1,
-});
+};
 
-const armBaseSx: Sx = (theme) => ({
+const armBaseSx: Sx = {
   position: "absolute",
-  left: "81cqw",
-  top: "6cqw",
-  width: "14cqw",
-  height: "14cqw",
+  left: "80.5cqw",
+  top: "5.5cqw",
+  width: "15cqw",
+  height: "15cqw",
   borderRadius: "50%",
-  background: `radial-gradient(circle at 40% 35%, ${DECK.cream}, ${DECK.metal})`,
-  boxShadow: "0 0.6cqw 1.6cqw rgba(0, 0, 0, 0.3)",
-  ...theme.applyStyles("dark", {
-    background: `radial-gradient(circle at 40% 35%, ${DECK.metalDark}, ${DECK.metalDarker})`,
-  }),
-});
+  background: [
+    `radial-gradient(circle closest-side, ${DECK.metalDarker} 0 72%, transparent 74%)`,
+    `conic-gradient(from -45deg, ${DECK.metalLight}, ${DECK.metalDark} 25%, ${DECK.metal} 50%, ${DECK.metalDark} 75%, ${DECK.metalLight})`,
+  ].join(", "),
+  boxShadow: "0 0.6cqw 1.6cqw rgba(0, 0, 0, 0.35)",
+};
 
-const PART_COLORS = {
-  weight: { light: DECK.metalDark, dark: DECK.metalDark },
-  arm: {
-    light: `linear-gradient(90deg, ${DECK.metal}, #fff, ${DECK.metal})`,
-    dark: `linear-gradient(90deg, ${DECK.metalDark}, ${DECK.metalLight}, ${DECK.metalDark})`,
-  },
-  head: { light: DECK.metalDarker, dark: DECK.metal },
-} as const;
-
-function partSx(
-  box: { left: string; top: string; width: string; height: string; radius: string },
-  part: keyof typeof PART_COLORS,
-): Sx {
-  return (theme) => ({
-    position: "absolute",
-    left: box.left,
-    top: box.top,
-    width: box.width,
-    height: box.height,
-    borderRadius: box.radius,
-    background: PART_COLORS[part].light,
-    ...theme.applyStyles("dark", { background: PART_COLORS[part].dark }),
-  });
-}
+// The clip the arm lies in at `ARM_REST_DEG`.
+const armRestSx: Sx = {
+  position: "absolute",
+  left: "82.9cqw",
+  top: "31cqw",
+  width: "5.4cqw",
+  height: "2.2cqw",
+  borderRadius: "0.7cqw",
+  transform: "rotate(6deg)",
+  background: `linear-gradient(${DECK.metalDark}, ${DECK.metalDarker})`,
+  boxShadow: "0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.4)",
+};
 
 const badgeSx: Sx = (theme) => ({
   position: "absolute",
