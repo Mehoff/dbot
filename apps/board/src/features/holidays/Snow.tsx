@@ -12,10 +12,22 @@ const LAYERS = [
   { tile: 740, count: 11, radius: 2.8, opacity: 0.75, pxPerSecond: 52, drift: 0 },
 ] as const;
 
-/** Flake `i` in a tile: a low-discrepancy sequence, scattered without clumps or a visible grid. */
-function flakeAt(i: number, tile: number, radius: number): string {
-  const along = (step: number) => Math.round(radius + ((i * step) % 1) * (tile - 2 * radius));
-  return `${along(0.7549)}px ${along(0.5698)}px`;
+/**
+ * One tile of flakes as an SVG image, so the browser draws it once and then only moves a texture.
+ * A radial-gradient per flake looks the same, but Firefox repaints each one over the whole screen on
+ * every frame, which took the page from 120 to 35 fps.
+ */
+function flakes({ tile, count, radius }: (typeof LAYERS)[number], color: string): string {
+  // A low-discrepancy sequence: scattered without clumps or a visible grid.
+  const along = (i: number, step: number) =>
+    Math.round(radius + ((i * step) % 1) * (tile - 2 * radius));
+  const circles = Array.from(
+    { length: count },
+    (_, n) =>
+      `<circle cx="${along(n + 1, 0.7549)}" cy="${along(n + 1, 0.5698)}" r="${radius * 0.8}"/>`,
+  ).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${tile}" height="${tile}" fill="${color}">${circles}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
 // Whole tiles per loop, so it has no seam.
@@ -26,7 +38,7 @@ const falls = LAYERS.map(
   `,
 );
 
-/** Falling snow behind the content: plain CSS layers that only move, so they stay cheap. */
+/** Falling snow behind the content: three image layers that only move. */
 export function Snow() {
   const { on } = useHoliday();
   if (!on) return null;
@@ -42,27 +54,19 @@ export function Snow() {
         "@media (prefers-reduced-motion: reduce)": { display: "none" },
       }}
     >
-      {LAYERS.map(({ tile, count, radius, opacity, pxPerSecond }, i) => (
+      {LAYERS.map((layer, i) => (
         <Box
-          key={tile}
-          sx={(theme) => {
-            const paint = (color: string) =>
-              Array.from(
-                { length: count },
-                (_, n) =>
-                  `radial-gradient(circle at ${flakeAt(n + 1, tile, radius)}, ${color} ${radius * 0.6}px, transparent ${radius}px)`,
-              ).join(", ");
-            return {
-              position: "absolute",
-              inset: `-${tile}px 0 0 -${tile}px`,
-              opacity,
-              // White snow would vanish on the light background.
-              backgroundImage: paint("#8FA3CC"),
-              backgroundSize: `${tile}px ${tile}px`,
-              animation: `${falls[i]} ${tile / pxPerSecond}s linear infinite`,
-              ...theme.applyStyles("dark", { backgroundImage: paint(colors.snow) }),
-            };
-          }}
+          key={layer.tile}
+          sx={(theme) => ({
+            position: "absolute",
+            inset: `-${layer.tile}px 0 0 -${layer.tile}px`,
+            opacity: layer.opacity,
+            // White snow would vanish on the light background.
+            backgroundImage: flakes(layer, "#8FA3CC"),
+            backgroundSize: `${layer.tile}px ${layer.tile}px`,
+            animation: `${falls[i]} ${layer.tile / layer.pxPerSecond}s linear infinite`,
+            ...theme.applyStyles("dark", { backgroundImage: flakes(layer, colors.snow) }),
+          })}
         />
       ))}
     </Box>

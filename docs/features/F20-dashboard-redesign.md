@@ -23,8 +23,9 @@ queue was below the fold, and Stop sat next to Skip and cleared the queue withou
 - No guild switcher and no "Refresh" button: the logo and the back arrow lead to the list, and it polls by itself. The
   user's own Discord guilds are cached for 2 minutes, so a server they just joined can take that long to show up.
 - **Holidays** (`features/holidays/`): from 1 December to 14 January in the visitor's time zone. Falling snow, a garland whose
-  bulbs switch the lights (steady → twinkle → wave → off), snow on the deck and a peppermint record label. The snowflake
+  bulbs switch the lights (steady → twinkle → wave → off), snow on the deck and a peppermint ring around the record label. The snowflake
   button turns it all off. Both choices are kept in localStorage. No motion with `prefers-reduced-motion`.
+  Snow is an SVG image per layer, never CSS gradients per flake: those dropped Firefox to 35 fps.
   The lights can't follow the music: the sound goes to Discord, not to the browser.
 
 ## Acceptance criteria
